@@ -34,8 +34,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  fetch:
+  # Sharded fetch (scatter-gather): plan pins one bruce-bot commit and lists
+  # shard ids; each shard fetches in parallel with no state writes; `fetch`
+  # gathers whatever shards arrived and writes state once. A failed or
+  # timed-out shard is reported as missing; it never fails the run.
+  plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      shards: ${{ steps.plan.outputs.shards }}
     defaults:
       run:
         working-directory: repo
@@ -51,13 +59,87 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Plan shards
+        id: plan
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "shards=$(scripts/dispatch.sh fetch --list-shards)" >> "$GITHUB_OUTPUT"
+
+  fetch-shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - name: Checkout bruce-bot
+        uses: actions/checkout@v7
+        with:
+          repository: thedtripp/bruce-bot
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          ref: ${{ needs.plan.outputs.sha }}
+          path: repo
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Fetch shard
+        run: scripts/dispatch.sh fetch --shard "${{ matrix.shard }}" --shard-out "shard-${{ matrix.shard }}.json" --deadline-seconds 1800
+
+      - name: Upload shard
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: repo/shard-${{ matrix.shard }}.json
+          retention-days: 1
+          if-no-files-found: error
+
+  fetch:
+    needs: [plan, fetch-shard]
+    timeout-minutes: 30
+    outputs:
+      partial: ${{ steps.gather.outputs.partial }}
+    if: "!cancelled() && needs.plan.result == 'success'"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - name: Checkout bruce-bot
+        uses: actions/checkout@v7
+        with:
+          repository: thedtripp/bruce-bot
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          ref: ${{ needs.plan.outputs.sha }}
+          path: repo
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
       - name: Install database driver (dewey dual-write, KAN-165)
         run: pip install "psycopg[binary]>=3.1"
 
-      - name: Fetch dannoctls
+      - name: Download shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: shards
+          merge-multiple: true
+
+      - name: Gather shards
+        id: gather
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: scripts/dispatch.sh fetch
+          SHARDS: ${{ needs.plan.outputs.shards }}
+        run: scripts/dispatch.sh fetch --gather ../shards/*.json --expect-shards "$(echo "$SHARDS" | jq -r 'join(",")')"
 
       - name: Upload fetched dannoctls artifact
         uses: actions/upload-artifact@v4
@@ -67,7 +149,7 @@ jobs:
           retention-days: 1
 
       - name: Commit fetch state
-        if: always()
+        if: "!cancelled() && steps.gather.outcome == 'success'"
         run: >-
           scripts/git_commit_and_push.sh
           "Update fetch state for $(date -u +%Y-%m-%dT%H:%M)"
@@ -241,8 +323,8 @@ jobs:
             data/posting_time_histogram.json data/postings_raw.jsonl
 
   alert:
-    needs: [fetch, report, board]
-    if: always()
+    needs: [plan, fetch-shard, fetch, report, board]
+    if: "!cancelled()"
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -259,7 +341,7 @@ jobs:
           path: repo
 
       - name: Report failure
-        if: contains(needs.*.result, 'failure')
+        if: contains(needs.*.result, 'failure') || needs.plan.result != 'success' || needs.fetch.result != 'success' || needs.fetch.outputs.partial == 'true'
         env:
           # gh infers the target repo from repo/'s git remote (bruce-bot), not
           # from this token's scope -- but the token still needs Issues:
@@ -269,7 +351,7 @@ jobs:
         run: scripts/dispatch.sh report-failure "daily_report.yml"
 
       - name: Resolve failure tracker on success
-        if: "!contains(needs.*.result, 'failure')"
+        if: "needs.board.result == 'success' && !(contains(needs.*.result, 'failure') || needs.plan.result != 'success' || needs.fetch.result != 'success' || needs.fetch.outputs.partial == 'true')"
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh resolve-failure "daily_report.yml"
