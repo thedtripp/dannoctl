@@ -90,7 +90,7 @@ jobs:
           python-version: "3.11"
 
       - name: Fetch shard
-        run: scripts/dispatch.sh fetch --shard "${{ matrix.shard }}" --shard-out "shard-${{ matrix.shard }}.json" --deadline-seconds 2400
+        run: scripts/dispatch.sh fetch --shard "${{ matrix.shard }}" --shard-out "shard-${{ matrix.shard }}.json" --deadline-seconds 1800
 
       - name: Upload shard
         uses: actions/upload-artifact@v4
@@ -101,7 +101,9 @@ jobs:
 
   fetch:
     needs: [plan, fetch-shard]
-    if: always() && needs.plan.result == 'success'
+    outputs:
+      partial: ${{ steps.gather.outputs.partial }}
+    if: "!cancelled() && needs.plan.result == 'success'"
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -130,6 +132,7 @@ jobs:
           merge-multiple: true
 
       - name: Gather shards
+        id: gather
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SHARDS: ${{ needs.plan.outputs.shards }}
@@ -335,7 +338,7 @@ jobs:
           path: repo
 
       - name: Report failure
-        if: contains(needs.*.result, 'failure')
+        if: contains(needs.*.result, 'failure') || needs.fetch.outputs.partial == 'true'
         env:
           # gh infers the target repo from repo/'s git remote (bruce-bot), not
           # from this token's scope -- but the token still needs Issues:
@@ -345,7 +348,7 @@ jobs:
         run: scripts/dispatch.sh report-failure "daily_report.yml"
 
       - name: Resolve failure tracker on success
-        if: "!contains(needs.*.result, 'failure')"
+        if: "!contains(needs.*.result, 'failure') && needs.fetch.outputs.partial != 'true'"
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh resolve-failure "daily_report.yml"
