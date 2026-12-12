@@ -138,6 +138,7 @@ jobs:
         id: gather
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
           SHARDS: ${{ needs.plan.outputs.shards }}
         run: scripts/dispatch.sh fetch --gather ../shards/*.json --expect-shards "$(echo "$SHARDS" | jq -r 'join(",")')"
 
