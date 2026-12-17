@@ -94,7 +94,7 @@ jobs:
         run: scripts/dispatch.sh fetch --shard "${{ matrix.shard }}" --shard-out "shard-${{ matrix.shard }}.json" --deadline-seconds 1800
 
       - name: Upload shard
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: shard-${{ matrix.shard }}
           path: repo/shard-${{ matrix.shard }}.json
@@ -106,6 +106,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       partial: ${{ steps.gather.outputs.partial }}
+      partial_summary: ${{ steps.gather.outputs.partial_summary }}
     if: "!cancelled() && needs.plan.result == 'success'"
     runs-on: ubuntu-latest
     defaults:
@@ -128,7 +129,7 @@ jobs:
         run: pip install "psycopg[binary]>=3.1"
 
       - name: Download shards
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: shard-*
           path: shards
@@ -143,7 +144,7 @@ jobs:
         run: scripts/dispatch.sh fetch --gather ../shards/*.json --expect-shards "$(echo "$SHARDS" | jq -r 'join(",")')"
 
       - name: Upload fetched dannoctls artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fetched-dannoctls
           path: repo/fetched_jobs.json
@@ -205,7 +206,7 @@ jobs:
         run: git config --global url."https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/".insteadOf "https://github.com/"
 
       - name: Cache chester embedding model
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface
           key: ${{ runner.os }}-hf-model-sentence-transformers-all-MiniLM-L6-v2
@@ -217,7 +218,7 @@ jobs:
         run: pip install "psycopg[binary]>=3.1"
 
       - name: Download fetched dannoctls artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: fetched-dannoctls
           path: repo
@@ -282,7 +283,7 @@ jobs:
           python-version: "3.11"
 
       - name: Download fetched dannoctls artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: fetched-dannoctls
           path: repo
@@ -349,6 +350,9 @@ jobs:
           # Read-and-write on bruce-bot for that call to succeed. The default
           # GITHUB_TOKEN is scoped to dannoctl and can't create issues there.
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          # Only set when the run counts as failed because the fetch was
+          # incomplete; counts only (no company names), safe in a public repo.
+          FAILURE_REASON: ${{ needs.fetch.outputs.partial_summary }}
         run: scripts/dispatch.sh report-failure "daily_report.yml"
 
       - name: Resolve failure tracker on success
@@ -356,3 +360,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh resolve-failure "daily_report.yml"
+
+      # An incomplete fetch (too many companies failed or were skipped, or a
+      # shard is missing -- fetch_jobs.py's fetch_incomplete()) used to leave
+      # the run green: the fetch-shard matrix is continue-on-error, and only the
+      # bruce-bot tracker above saw it, which is written with the owner's PAT
+      # and so never notifies. Failing this last job makes the run conclude
+      # `failure`, so failure_alerts.yml opens its notifying tracker here.
+      # Nothing needs this job, so the report and board have already run.
+      - name: Fail the run when the fetch was incomplete
+        if: needs.fetch.outputs.partial == 'true'
+        env:
+          SUMMARY: ${{ needs.fetch.outputs.partial_summary }}
+        working-directory: .
+        run: |
+          echo "::error::Fetch incomplete: ${SUMMARY:-see the fetch job's log}"
+          exit 1

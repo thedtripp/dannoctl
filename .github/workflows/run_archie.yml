@@ -53,7 +53,7 @@ jobs:
         run: git config --global --add safe.directory '*'
 
       - name: Checkout bruce-bot
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: thedtripp/bruce-bot
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
