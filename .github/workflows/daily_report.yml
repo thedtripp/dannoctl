@@ -374,5 +374,5 @@ jobs:
           SUMMARY: ${{ needs.fetch.outputs.partial_summary }}
         working-directory: .
         run: |
-          echo "::error::Fetch incomplete: ${SUMMARY:-see the fetch job's log}"
+          echo "::error::Fetch incomplete: ${SUMMARY:-see the fetch job log}"
           exit 1
