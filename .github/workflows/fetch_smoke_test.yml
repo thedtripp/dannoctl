@@ -15,9 +15,9 @@ on:
         required: true
         default: main
       mode:
-        description: "fetch = plain-HTTP fetch of the subset; browser = real-browser careers-page probe"
+        description: "fetch = plain-HTTP fetch of the subset; fetch-browser = same fetch, Workday through a real browser; browser = careers-page probe"
         type: choice
-        options: [fetch, browser]
+        options: [fetch, fetch-browser, browser]
         default: fetch
 
 permissions:
@@ -52,10 +52,16 @@ jobs:
         run: scripts/dispatch.sh smoke smoke-shard.json
 
       - name: Install browser
-        if: inputs.mode == 'browser'
+        if: inputs.mode != 'fetch'
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
+
+      - name: Smoke test (browser transport)
+        if: inputs.mode == 'fetch-browser'
+        env:
+          BROWSER_FETCH: "1"
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" scripts/dispatch.sh smoke smoke-shard.json
 
       - name: Browser probe
         if: inputs.mode == 'browser'
