@@ -35,6 +35,11 @@ jobs:
 
       - run: pip install --quiet "anthropic==2.12.0"
 
+      - name: Sync
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh weekly-sync
+
       - name: Run
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
