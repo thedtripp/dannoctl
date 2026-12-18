@@ -66,7 +66,9 @@ jobs:
   fetch-shard:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # Workday shards fetch through a real browser at 1 request/second per
+    # data center, so the big ones (wd1, wd5) need longer than the rest.
+    timeout-minutes: ${{ startsWith(matrix.shard, 'workday-') && 65 || 50 }}
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -88,8 +90,27 @@ jobs:
         with:
           python-version: "3.11"
 
+      # Workday's Cloudflare front challenges plain HTTP from runners; with
+      # BROWSER_FETCH=1 bruce-bot sends Workday requests from inside each
+      # tenant's careers page in a headed Chromium (common/browser_transport.py).
+      # If the browser can't start, it falls back to plain HTTP.
+      - name: Install browser
+        if: startsWith(matrix.shard, 'workday-')
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
       - name: Fetch shard
+        if: "!startsWith(matrix.shard, 'workday-')"
         run: scripts/dispatch.sh fetch --shard "${{ matrix.shard }}" --shard-out "shard-${{ matrix.shard }}.json" --deadline-seconds 1800
+
+      - name: Fetch shard (browser)
+        if: startsWith(matrix.shard, 'workday-')
+        env:
+          BROWSER_FETCH: "1"
+        run: >-
+          xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24"
+          scripts/dispatch.sh fetch --shard "${{ matrix.shard }}" --shard-out "shard-${{ matrix.shard }}.json" --deadline-seconds 3300
 
       - name: Upload shard
         uses: actions/upload-artifact@v7
