@@ -14,6 +14,11 @@ on:
         description: "bruce-bot branch, tag or commit to test"
         required: true
         default: main
+      mode:
+        description: "fetch = plain-HTTP fetch of the subset; browser = real-browser careers-page probe"
+        type: choice
+        options: [fetch, browser]
+        default: fetch
 
 permissions:
   contents: read
@@ -43,4 +48,15 @@ jobs:
           python-version: "3.11"
 
       - name: Smoke test
+        if: inputs.mode == 'fetch'
         run: scripts/dispatch.sh smoke smoke-shard.json
+
+      - name: Install browser
+        if: inputs.mode == 'browser'
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Browser probe
+        if: inputs.mode == 'browser'
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" scripts/dispatch.sh browser-probe boards/smoke/workday.txt
