@@ -1,0 +1,46 @@
+name: Fetch smoke test
+
+# Manual only. Runs a fetch-only shard against a small curated subset of the
+# private repo's lists (see its scripts/dispatch.sh "smoke" step): no state is
+# written and nothing is committed. Use it to try a fetch change on a branch
+# before it reaches the scheduled pipeline.
+#
+# Job logs here are public -- the step prints counts only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "bruce-bot branch, tag or commit to test"
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fetch-smoke-test
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - name: Checkout bruce-bot
+        uses: actions/checkout@v7
+        with:
+          repository: thedtripp/bruce-bot
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          ref: ${{ inputs.ref }}
+          path: repo
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Smoke test
+        run: scripts/dispatch.sh smoke smoke-shard.json
