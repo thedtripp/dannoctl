@@ -178,7 +178,7 @@ jobs:
           analytics/funnel_daily.json analytics/company_activity.json analytics/dropped_sample.json
           analytics/geocode_cache.json analytics/job_fetch/posting_dedup.json
           analytics/job_fetch/posting_time_histogram.json analytics/job_fetch/postings_raw.jsonl
-          company_schedule.json
+          company_schedule.json analytics/request_volume.jsonl
 
   report:
     needs: fetch
