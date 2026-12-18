@@ -20,9 +20,7 @@ name: Daily dannoctl Pipeline (bruce-bot, inlined)
 on:
   schedule:
     - cron: "0 13 * * *"
-    - cron: "0 16 * * *"
     - cron: "0 19 * * *"
-    - cron: "0 21 * * *"
   workflow_dispatch: {}
 
 permissions:
