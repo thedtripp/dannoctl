@@ -1,0 +1,44 @@
+name: Workday 429 probe (one-off)
+
+# One-off diagnostic for the Workday rate limiting that started 2026-12-02:
+# does the User-Agent, the request pacing, or neither change the 429 rate?
+# Runs only on a push to its own branch; never merged to main. Output is
+# aggregate counts only (this repo is public) -- see the script's docstring.
+
+on:
+  push:
+    branches: [claude/workday-429-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        dc: [wd1, wd5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Checkout bruce-bot company list
+        uses: actions/checkout@v7
+        with:
+          repository: thedtripp/bruce-bot
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: repo
+          sparse-checkout: boards/valid_companies_workday.txt
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Probe
+        run: python3 .github/scripts/workday_429_probe.py repo/boards/valid_companies_workday.txt ${{ matrix.dc }}
