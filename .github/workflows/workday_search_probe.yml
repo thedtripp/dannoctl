@@ -1,0 +1,37 @@
+# Temporary: checks how Workday's searchText matches. Deleted after one run.
+name: Workday search probe
+on:
+  push:
+    branches: [claude/workday-search-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe
+        shell: python
+        run: |
+          import json, time, urllib.request, urllib.error
+          URL = "https://pfizer.wd1.myworkdayjobs.com/wday/cxs/pfizer/PfizerCareers/jobs"
+          def search(q):
+              body = json.dumps({"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": q}).encode()
+              for attempt in range(4):
+                  req = urllib.request.Request(URL, data=body, headers={"Content-Type": "application/json", "Accept": "application/json"})
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as r:
+                          return json.load(r)
+                  except urllib.error.HTTPError as e:
+                      print(f"  [{q!r}] HTTP {e.code}, waiting")
+                      time.sleep(15 * (attempt + 1))
+              return None
+          for q in ["", "software", "engineer", "software engineer", "engineer software", '"software engineer"', "softwar", "zzzqqq"]:
+              d = search(q)
+              if d is None:
+                  print(f"{q!r}: gave up"); continue
+              titles = [p.get("title", "") for p in d.get("jobPostings", [])]
+              print(f"{q!r}: total={d.get('total')}")
+              for t in titles[:10]:
+                  print(f"    {t}")
+              time.sleep(5)
