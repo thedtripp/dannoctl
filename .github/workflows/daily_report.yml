@@ -128,7 +128,6 @@ jobs:
         with:
           pattern: part-*
           path: parts
-          merge-multiple: true
 
       - name: Gather
         id: gather
