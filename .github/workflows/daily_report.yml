@@ -1,7 +1,7 @@
 name: Daily dannoctl Pipeline (bruce-bot, inlined)
 
 # Inlined copy of bruce-bot's daily_report.yml (2026-07-25) -- runs bruce-bot's
-# actual fetch/report/board/alert steps here instead of dispatching them to
+# actual steps here instead of dispatching them to
 # run in bruce-bot, so this bills as free public-repo Actions minutes instead
 # of private-repo minutes. bruce-bot's own copy of this workflow keeps only
 # workflow_dispatch as a manual fallback; this is now the real schedule.
@@ -32,10 +32,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Sharded fetch (scatter-gather): plan pins one bruce-bot commit and lists
-  # shard ids; each shard fetches in parallel with no state writes; `fetch`
-  # gathers whatever shards arrived and writes state once. A failed or
-  # timed-out shard is reported as missing; it never fails the run.
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -66,8 +62,6 @@ jobs:
   fetch-shard:
     needs: plan
     runs-on: ubuntu-latest
-    # Workday shards fetch through a real browser at 1 request/second per
-    # data center, so the big ones (wd1, wd5) need longer than the rest.
     timeout-minutes: ${{ startsWith(matrix.shard, 'workday-') && 65 || 50 }}
     continue-on-error: true
     strategy:
@@ -92,10 +86,6 @@ jobs:
 
       - run: pip install brotli zstandard
 
-      # Workday's Cloudflare front challenges plain HTTP from runners; with
-      # BROWSER_FETCH=1 bruce-bot sends Workday requests from inside each
-      # tenant's careers page in a headed Chromium (common/browser_transport.py).
-      # If the browser can't start, it falls back to plain HTTP.
       - name: Install browser
         if: startsWith(matrix.shard, 'workday-')
         run: |
@@ -184,9 +174,6 @@ jobs:
 
   report:
     needs: fetch
-    # !cancelled() + fetch's own result instead of the implicit success(), which
-    # also requires every fetch-shard to succeed: one shard killed at its timeout
-    # skipped the whole report on 2026-12-18 although gather had merged the rest.
     if: >-
       !cancelled() && needs.fetch.result == 'success' && (
       github.event.schedule == '0 13 * * *' ||
@@ -216,8 +203,7 @@ jobs:
         # actions/checkout's init+fetch+checkout sequence echoes the target
         # commit's subject line ("HEAD is now at ...") into this public log
         # for any detached-HEAD (tag/SHA) ref -- no input suppresses it. A
-        # quiet manual clone + sparse-checkout avoids that while keeping the
-        # same base_resume-only working tree.
+        # quiet manual clone + sparse-checkout avoids that.
         run: |
           git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.2.11 --no-checkout \
             https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/thedtripp/archie.git \
@@ -264,7 +250,7 @@ jobs:
           "Update state for $(date -u +%Y-%m-%dT%H:%M)"
           job_state.json analytics/runs.jsonl analytics/outcomes_daily.json analytics/interested_companies.json
 
-      # Best effort: a problem here must never fail the report job.
+      # Best effort: a problem here must never fail this job.
       - name: Find new report
         id: new_report
         continue-on-error: true
@@ -375,8 +361,6 @@ jobs:
           # Read-and-write on bruce-bot for that call to succeed. The default
           # GITHUB_TOKEN is scoped to dannoctl and can't create issues there.
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-          # Only set when the run counts as failed because the fetch was
-          # incomplete; counts only (no company names), safe in a public repo.
           FAILURE_REASON: ${{ needs.fetch.outputs.partial_summary }}
         run: scripts/dispatch.sh report-failure "daily_report.yml"
 
@@ -386,13 +370,6 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh resolve-failure "daily_report.yml"
 
-      # An incomplete fetch (too many companies failed or were skipped, or a
-      # shard is missing -- fetch_jobs.py's fetch_incomplete()) used to leave
-      # the run green: the fetch-shard matrix is continue-on-error, and only the
-      # bruce-bot tracker above saw it, which is written with the owner's PAT
-      # and so never notifies. Failing this last job makes the run conclude
-      # `failure`, so failure_alerts.yml opens its notifying tracker here.
-      # Nothing needs this job, so the report and board have already run.
       - name: Fail the run when the fetch was incomplete
         if: needs.fetch.outputs.partial == 'true'
         env:

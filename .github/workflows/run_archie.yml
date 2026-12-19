@@ -1,6 +1,6 @@
 name: Run archie for Checked dannoctls (bruce-bot, inlined)
 
-# Inlined copy of bruce-bot's tailor_checked_jobs.yml (2026-07-25) -- runs on
+# Inlined copy of a bruce-bot workflow (2026-07-25) -- runs on
 # dannoctl's free public-repo Actions minutes instead of bruce-bot's billed
 # private minutes. bruce-bot's own copy is now a thin dispatcher on
 # issues:closed -- GitHub can't deliver that event to another repo directly,
