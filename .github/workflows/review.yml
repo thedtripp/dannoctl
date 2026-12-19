@@ -56,20 +56,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Checkout archie base
-        # Quiet clone, then the .git directory (which holds the token in its
-        # remote URL) is deleted; see daily_report.yml's note on why not
-        # actions/checkout.
-        working-directory: ${{ github.workspace }}
-        run: |
-          git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.2.11 --no-checkout \
-            https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/thedtripp/archie.git \
-            archie-repo
-          cd archie-repo
-          git sparse-checkout init --no-cone
-          git sparse-checkout set base_resume
-          git -c advice.detachedHead=false checkout --quiet v0.2.11
-          rm -rf .git
+      - name: Setup
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh ci-review-setup "$ARCHIE_DIR"
 
       - name: Fetch
         env:
