@@ -1,0 +1,47 @@
+name: Smoke test
+
+# Manual only. No state is written and nothing is committed.
+#
+# Job logs here are public -- the step prints counts only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "bruce-bot branch, tag or commit to test"
+        required: true
+        default: main
+      mode:
+        type: choice
+        options: [plain, browser, probe]
+        default: plain
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-test
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - name: Checkout bruce-bot
+        uses: actions/checkout@v7
+        with:
+          repository: thedtripp/bruce-bot
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          ref: ${{ inputs.ref }}
+          path: repo
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Run
+        run: scripts/dispatch.sh ci-smoke "${{ inputs.mode }}"

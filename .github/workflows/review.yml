@@ -1,11 +1,11 @@
 name: Review (bruce-bot, inlined)
 
-# Runs bruce-bot's unattended report review on free public-repo minutes.
-# daily_report.yml dispatches it once a new report exists; it can also be run
+# Runs bruce-bot's unattended review on free public-repo minutes.
+# daily_report.yml dispatches it; it can also be run
 # by hand with an issue number (dry_run only comments, never touches boxes).
 #
 # Job logs here are public: every step prints counts only. The analysis step
-# is a small Python program that sends one posting at a time to the model with
+# is a small Python program that sends one item at a time to the model with
 # no tools and only ANTHROPIC_API_KEY in its environment, so text it reads is
 # only ever treated as data. Everything that touches the private repos happens
 # in the steps before and after it.
@@ -56,20 +56,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Checkout archie base
-        # Quiet clone, then the .git directory (which holds the token in its
-        # remote URL) is deleted; see daily_report.yml's note on why not
-        # actions/checkout.
-        working-directory: ${{ github.workspace }}
-        run: |
-          git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.2.11 --no-checkout \
-            https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/thedtripp/archie.git \
-            archie-repo
-          cd archie-repo
-          git sparse-checkout init --no-cone
-          git sparse-checkout set base_resume
-          git -c advice.detachedHead=false checkout --quiet v0.2.11
-          rm -rf .git
+      - name: Setup
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh ci-review-setup "$ARCHIE_DIR"
 
       - name: Fetch
         env:
@@ -80,7 +70,7 @@ jobs:
         run: pip install --quiet "anthropic==2.12.0" "langfuse==3.14.6"
 
       - name: Analyze
-        # Plain Python making one small API call per posting with no tools; it
+        # Plain Python making one small API call per item with no tools; it
         # only needs ANTHROPIC_API_KEY, not the repo token. The Langfuse keys
         # only let it write token-count traces; unset, tracking is skipped.
         env:

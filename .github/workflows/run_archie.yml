@@ -1,6 +1,6 @@
 name: Run archie for Checked dannoctls (bruce-bot, inlined)
 
-# Inlined copy of bruce-bot's tailor_checked_jobs.yml (2026-07-25) -- runs on
+# Inlined copy of a bruce-bot workflow (2026-07-25) -- runs on
 # dannoctl's free public-repo Actions minutes instead of bruce-bot's billed
 # private minutes. bruce-bot's own copy is now a thin dispatcher on
 # issues:closed -- GitHub can't deliver that event to another repo directly,
@@ -59,87 +59,24 @@ jobs:
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: repo
 
-      - name: Fetch issue body
-        id: issue
-        env:
-          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: |
-          gh issue view "${{ inputs.issue_number }}" --repo thedtripp/bruce-bot --json body -q .body > /tmp/issue_body.txt
-
-      - name: Count checked dannoctls
-        id: count
-        working-directory: repo
-        run: |
-          count=$(scripts/dispatch.sh parse-checked < /tmp/issue_body.txt | wc -l)
-          echo "Found $count checked entry/entries."
-          if [ "$count" -gt 0 ]; then
-            echo "has_jobs=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_jobs=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Checkout archie
-        if: steps.count.outputs.has_jobs == 'true'
-        # actions/checkout's init+fetch+checkout sequence always echoes the
-        # target commit's subject line ("HEAD is now at ...") plus every
-        # branch/tag name on the remote when fetch-depth is 0 -- both leak
-        # into this public log. A quiet, shallow, single-ref clone avoids
-        # both; archie doesn't need history beyond this tag (no
-        # setuptools_scm or runtime git usage).
-        run: >-
-          git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.2.11
-          https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/thedtripp/archie.git
-          repo/archie-repo
-
-      - name: Allow pip to fetch the private chester dependency
-        if: steps.count.outputs.has_jobs == 'true'
-        run: git config --global url."https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/".insteadOf "https://github.com/"
-
-      - name: Install archie
-        if: steps.count.outputs.has_jobs == 'true'
-        run: pip install -e "./repo/archie-repo[observability]"
-
-      - name: Install database driver (dewey dual-write, KAN-165)
-        if: steps.count.outputs.has_jobs == 'true'
-        run: pip install "psycopg[binary]>=3.1"
-
-      - name: Run archie on checked dannoctls
+      - name: Run
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-          ARCHIE_PAT: ${{ secrets.PRIVATE_REPO_TOKEN }}
-          ISSUE_NUMBER: ${{ inputs.issue_number }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
           LANGFUSE_HOST: https://us.cloud.langfuse.com
-        run: ISSUE_BODY="$(cat /tmp/issue_body.txt)" repo/scripts/dispatch.sh archie
-
-      - name: Commit dannoctl state to bruce-bot
-        if: always()
-        working-directory: repo
-        run: >-
-          scripts/git_commit_and_push.sh
-          "Mark checked dannoctls as considered (issue #${{ inputs.issue_number }})"
-          job_state.json job_descriptions/ analytics/runs.jsonl all_keywords.txt
-          ai_extracted_jd_term_counts.json
-
-      - name: Commit results to archie
-        if: always() && steps.count.outputs.has_jobs == 'true'
-        working-directory: repo/archie-repo
-        run: >-
-          ../scripts/git_commit_and_push.sh
-          "Run archie for dannoctls checked in bruce-bot issue #${{ inputs.issue_number }}"
-          output/ analytics/
+        run: repo/scripts/dispatch.sh ci-archie "${{ inputs.issue_number }}"
 
       - name: Report failure
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: repo/scripts/dispatch.sh report-failure "tailor_checked_jobs.yml"
+        run: repo/scripts/dispatch.sh report-failure archie
 
       - name: Resolve failure tracker on success
         if: success()
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: repo/scripts/dispatch.sh resolve-failure "tailor_checked_jobs.yml"
+        run: repo/scripts/dispatch.sh resolve-failure archie

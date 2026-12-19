@@ -1,6 +1,6 @@
 name: Mark dannoctls Considered (bruce-bot, inlined)
 
-# Inlined copy of bruce-bot's mark_applied.yml (2026-07-25) -- runs on
+# Inlined copy of a bruce-bot workflow (2026-07-25) -- runs on
 # dannoctl's free public-repo Actions minutes instead of bruce-bot's billed
 # private minutes. bruce-bot's own copy is now a thin dispatcher on
 # issues:closed -- GitHub can't deliver that event to another repo directly,
@@ -43,37 +43,20 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Fetch issue body
-        id: issue
-        env:
-          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: |
-          gh issue view "${{ inputs.issue_number }}" --json body -q .body > /tmp/issue_body.txt
-
-      - name: Install database driver (dewey dual-write, KAN-165)
-        run: pip install "psycopg[binary]>=3.1"
-
-      - name: Update dannoctl state
+      - name: Run
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          ISSUE_BODY_FILE: /tmp/issue_body.txt
-        run: ISSUE_BODY="$(cat "$ISSUE_BODY_FILE")" scripts/dispatch.sh mark
-
-      - name: Commit dannoctl state
-        if: always()
-        run: >-
-          scripts/git_commit_and_push.sh
-          "Mark dannoctls considered from issue #${{ inputs.issue_number }}"
-          job_state.json analytics/runs.jsonl analytics/apply_latency.json
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh ci-mark "${{ inputs.issue_number }}"
 
       - name: Report failure
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: scripts/dispatch.sh report-failure "mark_applied.yml"
+        run: scripts/dispatch.sh report-failure mark
 
       - name: Resolve failure tracker on success
         if: success()
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: scripts/dispatch.sh resolve-failure "mark_applied.yml"
+        run: scripts/dispatch.sh resolve-failure mark
