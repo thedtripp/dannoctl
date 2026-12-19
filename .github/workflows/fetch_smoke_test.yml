@@ -47,6 +47,8 @@ jobs:
         with:
           python-version: "3.11"
 
+      - run: pip install brotli zstandard
+
       - name: Smoke test
         if: inputs.mode == 'fetch'
         run: scripts/dispatch.sh smoke smoke-shard.json
@@ -54,7 +56,7 @@ jobs:
       - name: Install browser
         if: inputs.mode != 'fetch'
         run: |
-          pip install playwright
+          pip install playwright==1.66.1
           python -m playwright install --with-deps chromium
 
       - name: Smoke test (browser transport)

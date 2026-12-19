@@ -90,6 +90,8 @@ jobs:
         with:
           python-version: "3.11"
 
+      - run: pip install brotli zstandard
+
       # Workday's Cloudflare front challenges plain HTTP from runners; with
       # BROWSER_FETCH=1 bruce-bot sends Workday requests from inside each
       # tenant's careers page in a headed Chromium (common/browser_transport.py).
@@ -97,7 +99,7 @@ jobs:
       - name: Install browser
         if: startsWith(matrix.shard, 'workday-')
         run: |
-          pip install playwright
+          pip install playwright==1.66.1
           python -m playwright install --with-deps chromium
 
       - name: Fetch shard
