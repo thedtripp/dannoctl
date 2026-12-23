@@ -71,7 +71,7 @@ jobs:
   shard:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 100
     continue-on-error: true
     strategy:
       fail-fast: false
