@@ -34,7 +34,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install pytest
-        run: pip install pytest
+        run: pip install pytest pytest-xdist
 
       - name: Configure chester PAT
         run: git config --global url."https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/".insteadOf "https://github.com/"
@@ -46,7 +46,7 @@ jobs:
         run: pip install "alerts @ git+https://github.com/thedtripp/alerts.git@77482f3"
 
       - name: Run tests
-        run: python3 -m pytest -v
+        run: python3 -m pytest -v -n auto
 
   lint:
     runs-on: ubuntu-latest
