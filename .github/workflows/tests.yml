@@ -45,8 +45,16 @@ jobs:
       - name: Install alerts
         run: pip install "alerts @ git+https://github.com/thedtripp/alerts.git@77482f3"
 
+      # Without that fixture, parallel workers overwrite each other's report files.
+      # A commit from before it (an older branch) runs one test at a time.
       - name: Run tests
-        run: python3 -m pytest -v
+        run: |
+          if grep -q "def _reports_stay_out_of_the_repo" tests/conftest.py; then
+            pip install pytest-xdist==3.9.0
+            python3 -m pytest -v -n auto
+          else
+            python3 -m pytest -v
+          fi
 
   lint:
     runs-on: ubuntu-latest
