@@ -33,14 +33,27 @@ jobs:
         with:
           python-version: "3.11"
 
+      # Both sides write the container's version down, and a mismatch would only
+      # show up as a real run behaving differently from the tests.
+      - name: Check shared versions match
+        run: |
+          curl -fsS "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/.github/workflows/run_archie.yml" -o "$RUNNER_TEMP/run.yml"
+          here="$(sed -nE 's/^ *image: .*:(v[0-9.]+)$/\1/p' "$RUNNER_TEMP/run.yml")"
+          there="$(sed -nE 's/^ARCHIE_TAG="([^"]+)".*/\1/p' scripts/ci_steps.sh)"
+          echo "container ${here:-not found}, pin ${there:-not found}"
+          [ -n "$here" ] && [ "$here" = "$there" ]
+
       - name: Install pytest
-        run: pip install pytest
+        run: pip install pytest==9.2.0
 
       - name: Configure chester PAT
         run: git config --global url."https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/".insteadOf "https://github.com/"
 
       - name: Install chester
-        run: pip install "chester @ git+https://github.com/thedtripp/chester.git@7d71bf2"
+        # The version real runs use, read from the code under test.
+        run: |
+          ref="$(sed -nE 's/^CHESTER_REF="([^"]+)".*/\1/p' scripts/ci_steps.sh)"
+          [ -n "$ref" ] && pip install "chester @ git+https://github.com/thedtripp/chester.git@${ref}"
 
       - name: Install alerts
         run: pip install "alerts @ git+https://github.com/thedtripp/alerts.git@77482f3"
@@ -70,7 +83,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install black and ruff
-        run: pip install black ruff
+        run: pip install black==26.12.0 ruff==0.17.8
 
       - name: Check formatting
         run: black --check --diff .
