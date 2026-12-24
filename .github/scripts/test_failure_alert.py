@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+import urllib.error
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -161,6 +162,27 @@ class HandleTests(unittest.TestCase):
         run_handle(run, api)
         body = api.writes()[0][2]["body"]
         self.assertNotIn("SECRET", body)
+
+
+class ApiTests(unittest.TestCase):
+    def test_dry_run_reads_but_never_sends_a_write(self):
+        inner = FakeApi(issues=[bot_issue(7)])
+        for conclusion in ("failure", "success"):  # comments on the tracker, then closes it
+            run_handle(make_run(conclusion), fa.DryRunApi(inner))
+        self.assertTrue(inner.calls)
+        self.assertEqual(inner.writes(), [])
+
+    def test_a_rejected_call_reports_its_status_and_not_the_response(self):
+        def reject(req, timeout):
+            raise urllib.error.HTTPError(req.full_url, 422, "SECRET reason", {}, io.BytesIO(b"SECRET body"))
+
+        with unittest.mock.patch.object(fa.urllib.request, "urlopen", reject):
+            with self.assertRaises(RuntimeError) as caught:
+                fa.GitHubApi("t0ken").request("POST", f"/repos/{REPO}/issues", {"title": "x"})
+        self.assertEqual(str(caught.exception), f"GitHub API POST /repos/{REPO}/issues -> HTTP 422")
+        # Either of these would put the reason in the traceback.
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
 
 
 class MainTests(unittest.TestCase):
