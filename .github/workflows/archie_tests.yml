@@ -34,6 +34,11 @@ jobs:
       - name: Configure private dependency access
         run: git config --global url."https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/".insteadOf "https://github.com/"
 
+      - name: Install CPU-only torch
+        # A dependency of chester[semantic]. The default Linux build downloads
+        # about 3 GB, mostly CUDA packages these runners can't use.
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+
       - name: Install dependencies
         # [observability] included (not just [dev]) so the real
         # langfuse-installed code path is exercised, not just its no-op
@@ -56,11 +61,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Configure private dependency access
-        run: git config --global url."https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/".insteadOf "https://github.com/"
-
-      - name: Install dependencies
-        run: pip install -e ".[dev]"
+      - name: Install black and ruff
+        run: pip install black ruff
 
       - name: Check formatting
         run: black --check --diff .
