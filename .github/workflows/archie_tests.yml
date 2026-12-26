@@ -34,16 +34,16 @@ jobs:
       - name: Configure private dependency access
         run: git config --global url."https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/".insteadOf "https://github.com/"
 
-      - name: Install CPU-only torch
-        # A dependency of chester[semantic]. The default Linux build downloads
-        # about 3 GB, mostly CUDA packages these runners can't use.
-        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-
       - name: Install dependencies
         # [observability] included (not just [dev]) so the real
         # langfuse-installed code path is exercised, not just its no-op
-        # fallback.
-        run: pip install -e ".[dev,observability]"
+        # fallback. CPU-only torch, a dependency of chester[semantic]: the
+        # default Linux build adds about 3 GB these runners can't use.
+        # Don't cache the packages: one is private, and pull requests from
+        # forks can read this repo's caches.
+        run: |
+          pip install uv==0.12.7
+          uv pip install --system --torch-backend cpu -e ".[dev,observability]"
 
       - name: Run tests
         run: python3 -m pytest -v
