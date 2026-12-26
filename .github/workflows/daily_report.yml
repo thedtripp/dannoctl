@@ -21,6 +21,10 @@ on:
   schedule:
     - cron: "0 13 * * *"
     - cron: "0 19 * * *"
+    # Evenings, Monday to Friday Pacific. Keep it between 03:30 and 04:45 UTC:
+    # some sources are only rechecked 14 hours after their last check, so an
+    # earlier run would skip them and a later one would make the 19:00 run skip them.
+    - cron: "0 4 * * 2-6"
   workflow_dispatch:
     inputs:
       sample:
@@ -159,6 +163,7 @@ jobs:
       !cancelled() && needs.gather.result == 'success' && (
       github.event.schedule == '0 13 * * *' ||
       github.event.schedule == '0 19 * * *' ||
+      github.event.schedule == '0 4 * * 2-6' ||
       github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 80
