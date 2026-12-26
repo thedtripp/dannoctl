@@ -57,11 +57,15 @@ jobs:
           python-version: "3.11"
 
       - name: Setup
+        # Below the job's limit: only a step's own limit counts as a failure,
+        # which is what runs "Report failure".
+        timeout-minutes: 10
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh ci-review-setup "$ARCHIE_DIR"
 
       - name: Fetch
+        timeout-minutes: 10
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh review fetch "$ISSUE"
@@ -70,6 +74,7 @@ jobs:
         run: pip install --quiet "anthropic==2.12.0" "langfuse==3.14.6"
 
       - name: Analyze
+        timeout-minutes: 15
         # Plain Python making one small API call per item with no tools; it
         # only needs ANTHROPIC_API_KEY, not the repo token. The Langfuse keys
         # only let it write token-count traces; unset, tracking is skipped.
@@ -81,6 +86,7 @@ jobs:
         run: scripts/dispatch.sh review analyze
 
       - name: Publish
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
           REVIEW_DRY_RUN: ${{ inputs.dry_run }}

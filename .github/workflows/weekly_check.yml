@@ -37,16 +37,21 @@ jobs:
       - run: pip install --quiet "anthropic==2.12.0"
 
       - name: Sync
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh weekly-sync
 
       - name: Run
+        # Below the job's limit: only a step's own limit counts as a failure,
+        # which is what runs "Report failure".
+        timeout-minutes: 15
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: scripts/dispatch.sh weekly-check --report "$REPORT"
 
       - name: Publish
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh weekly-publish "$REPORT"

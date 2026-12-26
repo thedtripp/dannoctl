@@ -41,6 +41,7 @@ concurrency:
 jobs:
   archie:
     runs-on: ubuntu-latest
+    timeout-minutes: 200
     container:
       image: ghcr.io/thedtripp/archie-ci:v0.3.0
       credentials:
@@ -61,6 +62,9 @@ jobs:
           path: repo
 
       - name: Run
+        # Below the job's limit: only a step's own limit counts as a failure,
+        # which is what runs "Report failure".
+        timeout-minutes: 180
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
