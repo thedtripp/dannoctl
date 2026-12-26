@@ -1,9 +1,10 @@
 name: Pipeline Failure Alerts
 
 # Opens one persistent "⚠️ <workflow> Failures" issue in THIS repo when a
-# scheduled daily_report.yml / e2e_nightly.yml / weekly_check.yml run fails,
-# comments on it for each repeat failure, and closes it on the next successful
-# run (same pattern as bruce-bot's E2E/daily_report failure trackers).
+# scheduled daily_report.yml / e2e_nightly.yml / weekly_check.yml /
+# weekly_repair.yml run fails, comments on it for each repeat failure, and
+# closes it on the next successful run (same pattern as bruce-bot's
+# E2E/daily_report failure trackers).
 #
 # Why here and not bruce-bot: the bruce-bot tracker is written with
 # PRIVATE_REPO_TOKEN, the owner's own PAT, so GitHub treats every update as
@@ -28,6 +29,7 @@ on:
       - "Daily dannoctl Pipeline (bruce-bot, inlined)"
       - "Nightly E2E Report Test (bruce-bot, inlined)"
       - "Weekly check"
+      - "Weekly repair"
     types: [completed]
 
 permissions:

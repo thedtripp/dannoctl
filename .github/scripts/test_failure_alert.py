@@ -275,7 +275,7 @@ class WorkflowWiringTests(unittest.TestCase):
         alert_yml = (WORKFLOWS_DIR / "failure_alerts.yml").read_text(encoding="utf-8")
         watched = re.findall(r'^\s+- "(.+)"$', alert_yml.split("types:")[0], re.M)
         actual = {}
-        for name in ("daily_report.yml", "e2e_nightly.yml", "weekly_check.yml"):
+        for name in ("daily_report.yml", "e2e_nightly.yml", "weekly_check.yml", "weekly_repair.yml"):
             match = re.search(r"^name: (.+)$", (WORKFLOWS_DIR / name).read_text(encoding="utf-8"), re.M)
             actual[name] = match.group(1).strip()
         self.assertEqual(sorted(watched), sorted(actual.values()))

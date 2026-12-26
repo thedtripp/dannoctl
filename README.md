@@ -59,7 +59,7 @@ to be inlined here instead, check that repo's workflow file still has its
 ## Failure alerts
 
 [`failure_alerts.yml`](.github/workflows/failure_alerts.yml) runs after every
-`daily_report.yml`, `e2e_nightly.yml` and `weekly_check.yml` run (`workflow_run: completed`).
+`daily_report.yml`, `e2e_nightly.yml`, `weekly_check.yml` and `weekly_repair.yml` run (`workflow_run: completed`).
 When a **scheduled** run fails it opens one issue in this repo, `⚠️ <workflow>.yml Failures`,
 that @-mentions the repo owner. Each later failure adds a comment to that issue, and the
 next successful run (scheduled or manual) closes it. A run that hits a time limit counts as
