@@ -268,6 +268,33 @@ jobs:
       - name: Publish
         run: scripts/dispatch.sh ci-publish
 
+  # The files passed between jobs aren't needed once every job has used them.
+  # They stay (for their one-day retention) when something failed, so
+  # "Re-run failed jobs" still works.
+  clean:
+    needs: [gather, run, publish]
+    if: >-
+      !cancelled() && needs.run.result == 'success' && needs.publish.result == 'success' &&
+      needs.gather.outputs.partial != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Delete this run's intermediate files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="repos/$GITHUB_REPOSITORY/actions"
+          ids="$(gh api --paginate "$base/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '.artifacts[].id')"
+          failed=0
+          for id in $ids; do
+            gh api -X DELETE "$base/artifacts/$id" --silent || failed=$((failed + 1))
+          done
+          echo "Files: $(wc -w <<<"$ids"), not deleted: $failed"
+          [ "$failed" -eq 0 ]
+
   alert:
     needs: [plan, shard, gather, run, publish]
     if: "!cancelled()"
