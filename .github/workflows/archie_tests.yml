@@ -42,7 +42,7 @@ jobs:
         # Don't cache the packages: one is private, and pull requests from
         # forks can read this repo's caches.
         run: |
-          pip install uv==0.12.7
+          pip install uv==0.14.0
           uv pip install --system --torch-backend cpu -e ".[dev,observability]"
 
       - name: Run tests
