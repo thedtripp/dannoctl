@@ -217,8 +217,13 @@ jobs:
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ steps.new_report.outputs.number }}
-        run: gh workflow run review.yml --repo "$GITHUB_REPOSITORY" --ref main -f issue_number="$NUMBER"
+          NUMBERS: ${{ steps.new_report.outputs.number }}
+        run: |
+          status=0
+          for number in $NUMBERS; do
+            gh workflow run review.yml --repo "$GITHUB_REPOSITORY" --ref main -f issue_number="$number" || status=1
+          done
+          exit $status
 
   publish:
     needs: [gather, run]
