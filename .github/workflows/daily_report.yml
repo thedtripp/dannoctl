@@ -34,7 +34,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 env:
   FETCH_SAMPLE: ${{ inputs.sample }}
@@ -169,8 +168,7 @@ jobs:
     timeout-minutes: 80
     permissions:
       contents: read
-      issues: write
-      actions: write
+      actions: write  # starts review.yml
     defaults:
       run:
         working-directory: repo
@@ -273,9 +271,6 @@ jobs:
     if: "!cancelled()"
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      issues: write
     defaults:
       run:
         working-directory: repo

@@ -17,6 +17,9 @@ on:
         required: true
         default: main
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
