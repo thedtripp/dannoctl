@@ -1,6 +1,7 @@
 """Open/update/close a persistent failure-tracker issue for a completed
 workflow run. Invoked by .github/workflows/failure_alerts.yml on
-`workflow_run: completed` for daily_report.yml and e2e_nightly.yml.
+`workflow_run: completed` for daily_report.yml, e2e_nightly.yml and
+weekly_check.yml.
 
 Mirrors bruce-bot's common/failure_tracker.py pattern: one issue per
 workflow, titled "⚠️ <workflow file> Failures". A failing scheduled run
@@ -144,8 +145,13 @@ def classify(run: dict) -> str:
     return "ignore"
 
 
-def failed_job_names(api: Api, repo: str, run_id: int) -> list[str]:
-    jobs = api.request("GET", f"/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100")
+def failed_job_names(api: Api, repo: str, run_id: int) -> list[str] | None:
+    """None if GitHub couldn't be asked: the alert matters more than the names."""
+    try:
+        jobs = api.request("GET", f"/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100")
+    except (RuntimeError, OSError) as exc:
+        print(f"Couldn't list the failed jobs: {exc}")
+        return None
     names = [
         job["name"]
         for job in (jobs or {}).get("jobs", [])
@@ -185,8 +191,9 @@ def workflow_file(run: dict) -> str:
     return os.path.basename(run.get("path", "").split("@", 1)[0]) or run.get("name", "workflow")
 
 
-def failure_body(run: dict, jobs: list[str]) -> str:
-    jobs_text = ", ".join(f"`{name}`" for name in jobs) if jobs else "(none reported -- run may have failed to start)"
+def failure_body(run: dict, jobs: list[str] | None) -> str:
+    none_text = "(could not be read)" if jobs is None else "(none reported -- run may have failed to start)"
+    jobs_text = ", ".join(f"`{name}`" for name in jobs) if jobs else none_text
     return "\n".join(
         [
             f"**{workflow_file(run)}** ({run.get('name', '')}) -- scheduled run "
@@ -214,11 +221,15 @@ def handle(
     """Applies the tracker update for *run*; returns what it did."""
     action = classify(run)
     if action == "check":
-        if timed_out(actions_api, run_repo, run["id"]):
-            run = {**run, "conclusion": "timed_out"}
-            action = "alert"
-        else:
+        try:
             action = "ignore"
+            if timed_out(actions_api, run_repo, run["id"]):
+                run = {**run, "conclusion": "timed_out"}
+                action = "alert"
+        except (RuntimeError, OSError) as exc:
+            # Better a needless alert than a missed one.
+            print(f"Couldn't check for a timeout, so alerting: {exc}")
+            action = "alert"
     if action == "ignore":
         print(f"Ignoring {workflow_file(run)} run: event={run.get('event')} conclusion={run.get('conclusion')}")
         return "ignored"

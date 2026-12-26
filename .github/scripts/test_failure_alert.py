@@ -143,6 +143,22 @@ class HandleTests(unittest.TestCase):
         self.assertIn("`gather`", body["body"])
         self.assertNotIn("`fetch`", body["body"])
 
+    def test_a_cancelled_run_that_cannot_be_checked_alerts(self):
+        class Unreadable(FakeApi):
+            def request(self, method, path, body=None):
+                if self.unreadable in path:
+                    raise self.error
+                return super().request(method, path, body)
+
+        jobs = [{"id": 2, "name": "gather", "conclusion": "cancelled"}]
+        for part, listed in (("/check-runs/", "`gather`"), ("/actions/runs/", "could not be read")):
+            for error in (RuntimeError("HTTP 502"), urllib.error.URLError("down"), TimeoutError()):
+                api = Unreadable(jobs=jobs)
+                api.unreadable, api.error = part, error
+                self.assertEqual(run_handle(make_run("cancelled"), api), "opened")
+                self.assertIn(listed, api.writes()[0][2]["body"])
+                self.assertIn("`cancelled`", api.writes()[0][2]["body"])
+
     def test_a_run_someone_cancelled_changes_nothing(self):
         jobs = [{"id": 2, "name": "gather", "conclusion": "cancelled"}]
         for jobs, notes in ((jobs, {2: ["The operation was canceled."]}), (jobs, {}), ([], {})):
@@ -259,7 +275,7 @@ class WorkflowWiringTests(unittest.TestCase):
         alert_yml = (WORKFLOWS_DIR / "failure_alerts.yml").read_text(encoding="utf-8")
         watched = re.findall(r'^\s+- "(.+)"$', alert_yml.split("types:")[0], re.M)
         actual = {}
-        for name in ("daily_report.yml", "e2e_nightly.yml"):
+        for name in ("daily_report.yml", "e2e_nightly.yml", "weekly_check.yml"):
             match = re.search(r"^name: (.+)$", (WORKFLOWS_DIR / name).read_text(encoding="utf-8"), re.M)
             actual[name] = match.group(1).strip()
         self.assertEqual(sorted(watched), sorted(actual.values()))
