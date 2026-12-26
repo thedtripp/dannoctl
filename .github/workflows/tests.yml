@@ -37,7 +37,10 @@ jobs:
       # show up as a real run behaving differently from the tests.
       - name: Check shared versions match
         run: |
-          curl -fsS "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/.github/workflows/run_archie.yml" -o "$RUNNER_TEMP/run.yml"
+          # GitHub sometimes answers with a brief 503, so try again before failing.
+          curl -fsS --retry 4 --retry-delay 3 --retry-all-errors --max-time 20 \
+            "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/.github/workflows/run_archie.yml" \
+            -o "$RUNNER_TEMP/run.yml"
           here="$(sed -nE 's/^ *image: .*:(v[0-9.]+)$/\1/p' "$RUNNER_TEMP/run.yml")"
           there="$(sed -nE 's/^ARCHIE_TAG="([^"]+)".*/\1/p' scripts/ci_steps.sh)"
           echo "container ${here:-not found}, pin ${there:-not found}"
