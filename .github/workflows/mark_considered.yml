@@ -29,6 +29,7 @@ concurrency:
 jobs:
   mark-considered:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: repo
@@ -45,6 +46,9 @@ jobs:
           python-version: "3.11"
 
       - name: Run
+        # Below the job's limit: only a step's own limit counts as a failure,
+        # which is what runs "Report failure".
+        timeout-minutes: 10
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}

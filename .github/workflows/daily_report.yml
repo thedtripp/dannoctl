@@ -161,6 +161,7 @@ jobs:
       github.event.schedule == '0 19 * * *' ||
       github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    timeout-minutes: 80
     permissions:
       contents: read
       issues: write
@@ -230,6 +231,7 @@ jobs:
     needs: [gather, run]
     if: always() && needs.gather.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: repo
@@ -265,6 +267,7 @@ jobs:
     needs: [plan, shard, gather, run, publish]
     if: "!cancelled()"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
@@ -280,7 +283,8 @@ jobs:
           path: repo
 
       - name: Report failure
-        if: contains(needs.*.result, 'failure') || needs.plan.result != 'success' || needs.gather.result != 'success' || needs.gather.outputs.partial == 'true'
+        # A job that reaches its time limit ends as 'cancelled'.
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.plan.result != 'success' || needs.gather.result != 'success' || needs.gather.outputs.partial == 'true'
         env:
           # gh infers the target repo from repo/'s git remote (bruce-bot), not
           # from this token's scope -- but the token still needs Issues:
@@ -291,7 +295,7 @@ jobs:
         run: scripts/dispatch.sh report-failure daily
 
       - name: Resolve failure tracker on success
-        if: "needs.publish.result == 'success' && !(contains(needs.*.result, 'failure') || needs.plan.result != 'success' || needs.gather.result != 'success' || needs.gather.outputs.partial == 'true')"
+        if: "needs.publish.result == 'success' && !(contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.plan.result != 'success' || needs.gather.result != 'success' || needs.gather.outputs.partial == 'true')"
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh resolve-failure daily
