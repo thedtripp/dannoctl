@@ -229,7 +229,7 @@ jobs:
 
   publish:
     needs: [gather, run]
-    if: always() && needs.gather.result == 'success'
+    if: "!cancelled() && needs.gather.result == 'success'"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
