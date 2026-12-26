@@ -1,0 +1,59 @@
+name: Weekly repair
+
+# Runs bruce-bot's repair-companies step, which opens at most one pull request
+# there for review and never writes to its main branch. See
+# scripts/repair_companies_publish.sh in that repo. Logs here are public: it
+# prints counts only.
+
+on:
+  schedule:
+    - cron: "17 17 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-repair
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      # Keeps the checkout's credentials, unlike weekly_check.yml: this step's
+      # script pushes its branch with them.
+      - uses: actions/checkout@v7
+        with:
+          repository: thedtripp/bruce-bot
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: repo
+
+      # Standard library only, so nothing to install.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Run
+        # Below the job's limit: only a step's own limit counts as a failure,
+        # which is what runs "Report failure".
+        timeout-minutes: 45
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh repair-companies
+
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh report-failure "weekly_repair.yml"
+
+      - name: Resolve failure tracker on success
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh resolve-failure "weekly_repair.yml"

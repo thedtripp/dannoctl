@@ -1,7 +1,7 @@
 """Open/update/close a persistent failure-tracker issue for a completed
 workflow run. Invoked by .github/workflows/failure_alerts.yml on
-`workflow_run: completed` for daily_report.yml, e2e_nightly.yml and
-weekly_check.yml.
+`workflow_run: completed` for daily_report.yml, e2e_nightly.yml,
+weekly_check.yml and weekly_repair.yml.
 
 Mirrors bruce-bot's common/failure_tracker.py pattern: one issue per
 workflow, titled "⚠️ <workflow file> Failures". A failing scheduled run
