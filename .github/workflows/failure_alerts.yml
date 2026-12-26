@@ -32,16 +32,18 @@ on:
 permissions:
   contents: read
   actions: read
+  checks: read
   issues: write
 
 jobs:
   alert:
     # Only conclusions that can open (scheduled failure) or close (any
-    # success) a tracker; skip the runner entirely otherwise.
+    # success) a tracker; skip the runner entirely otherwise. A timed-out run
+    # ends as "cancelled", so the script checks those.
     if: >-
       github.event.workflow_run.conclusion == 'success' ||
       (github.event.workflow_run.event == 'schedule' &&
-       contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion))
+       contains(fromJSON('["failure", "timed_out", "startup_failure", "cancelled"]'), github.event.workflow_run.conclusion))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
