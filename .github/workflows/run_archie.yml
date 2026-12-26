@@ -36,6 +36,7 @@ permissions:
 concurrency:
   group: bruce-bot-state-writer
   cancel-in-progress: false
+  queue: max  # the default cancels a waiting run when another arrives
 
 jobs:
   archie:

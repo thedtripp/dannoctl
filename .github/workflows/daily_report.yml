@@ -38,6 +38,7 @@ env:
 concurrency:
   group: bruce-bot-state-writer
   cancel-in-progress: false
+  queue: max  # the default cancels a waiting run when another arrives
 
 # Every step's logic lives in bruce-bot's scripts/dispatch.sh; keep this file
 # to checkout + dispatch calls.
