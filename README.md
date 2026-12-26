@@ -62,7 +62,9 @@ to be inlined here instead, check that repo's workflow file still has its
 `daily_report.yml` / `e2e_nightly.yml` run (`workflow_run: completed`). When a
 **scheduled** run fails it opens one issue in this repo, `⚠️ <workflow>.yml Failures`,
 that @-mentions the repo owner. Each later failure adds a comment to that issue, and the
-next successful run (scheduled or manual) closes it. Cancelled runs are ignored.
+next successful run (scheduled or manual) closes it. A run that hits
+a time limit counts as a failure, though GitHub reports it as cancelled. Runs someone
+cancelled are ignored.
 
 - **Why this repo and not bruce-bot:** bruce-bot's tracker is written with
   `PRIVATE_REPO_TOKEN`, the owner's own PAT, and GitHub never notifies you about

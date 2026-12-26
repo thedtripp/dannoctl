@@ -34,8 +34,9 @@ Env:
     GITHUB_REPOSITORY   repo whose run completed (owner/name)
     ALERT_REPO          repo to file the tracker in (default: GITHUB_REPOSITORY)
     ALERT_TOKEN         token for ALERT_REPO (issues: write)
-    ACTIONS_TOKEN       token for GITHUB_REPOSITORY (actions: read), used to
-                        list failed jobs. Defaults to ALERT_TOKEN.
+    ACTIONS_TOKEN       token for GITHUB_REPOSITORY (actions: read, checks:
+                        read), used to list failed jobs and find timeouts.
+                        Defaults to ALERT_TOKEN.
     ALERT_MENTION       login to @-mention in a newly opened tracker (optional)
     DRY_RUN=1           same as --dry-run: reads still happen if a token is
                         set, writes are only printed.
@@ -54,10 +55,14 @@ from typing import Protocol
 
 API_ROOT = "https://api.github.com"
 
-# Conclusions that count as "the pipeline is broken". cancelled/skipped/
-# neutral/action_required are deliberately ignored -- a cancelled run is a
-# human decision, not a breakage, and shouldn't open or close anything.
+# Conclusions that count as "the pipeline is broken". skipped/neutral/
+# action_required are deliberately ignored, and so is a run someone cancelled:
+# that's a human decision, not a breakage.
 FAILURE_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
+# GitHub also ends a run as "cancelled" when a job reaches its timeout-minutes.
+# Only the job's annotation tells that apart from a run someone cancelled.
+CANCELLED = "cancelled"
+TIMEOUT_ANNOTATION = "exceeded the maximum execution time"
 SUCCESS_CONCLUSIONS = {"success"}
 FAILED_JOB_CONCLUSIONS = {"failure", "timed_out", "cancelled", "startup_failure"}
 
@@ -126,12 +131,16 @@ def tracker_title(workflow_file: str) -> str:
 
 
 def classify(run: dict) -> str:
-    """Returns "alert", "resolve", or "ignore" for a completed workflow_run."""
+    """Returns "alert", "resolve", "check" (alert only if a job timed out), or
+    "ignore" for a completed workflow_run."""
     conclusion = run.get("conclusion")
     if conclusion in SUCCESS_CONCLUSIONS:
         return "resolve"
-    if conclusion in FAILURE_CONCLUSIONS and run.get("event") in ALERT_EVENTS:
-        return "alert"
+    if run.get("event") in ALERT_EVENTS:
+        if conclusion in FAILURE_CONCLUSIONS:
+            return "alert"
+        if conclusion == CANCELLED:
+            return "check"
     return "ignore"
 
 
@@ -143,6 +152,19 @@ def failed_job_names(api: Api, repo: str, run_id: int) -> list[str]:
         if job.get("conclusion") in FAILED_JOB_CONCLUSIONS
     ]
     return names
+
+
+def timed_out(api: Api, repo: str, run_id: int) -> bool:
+    """Whether a job of this cancelled run reached its time limit."""
+    jobs = api.request("GET", f"/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100")
+    for job in (jobs or {}).get("jobs", []):
+        if job.get("conclusion") != CANCELLED:
+            continue
+        # A job's id is also its check run's id.
+        notes = api.request("GET", f"/repos/{repo}/check-runs/{job['id']}/annotations")
+        if any(TIMEOUT_ANNOTATION in (note.get("message") or "") for note in notes or []):
+            return True
+    return False
 
 
 def find_open_tracker(api: Api, repo: str, title: str) -> int | None:
@@ -191,6 +213,12 @@ def handle(
 ) -> str:
     """Applies the tracker update for *run*; returns what it did."""
     action = classify(run)
+    if action == "check":
+        if timed_out(actions_api, run_repo, run["id"]):
+            run = {**run, "conclusion": "timed_out"}
+            action = "alert"
+        else:
+            action = "ignore"
     if action == "ignore":
         print(f"Ignoring {workflow_file(run)} run: event={run.get('event')} conclusion={run.get('conclusion')}")
         return "ignored"

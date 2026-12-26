@@ -27,15 +27,18 @@ TITLE = "⚠️ daily_report.yml Failures"
 
 
 class FakeApi:
-    def __init__(self, issues=None, jobs=None):
+    def __init__(self, issues=None, jobs=None, annotations=None):
         self.issues = issues or []
         self.jobs = jobs or []
+        self.annotations = annotations or {}  # job id -> messages
         self.calls: list[tuple[str, str, dict | None]] = []
 
     def request(self, method, path, body=None):
         self.calls.append((method, path, body))
         if method == "GET" and "/actions/runs/" in path:
             return {"jobs": self.jobs}
+        if method == "GET" and "/check-runs/" in path:
+            return [{"message": m} for m in self.annotations.get(int(path.split("/")[-2]), [])]
         if method == "GET" and "/issues?" in path:
             return self.issues
         if method == "POST" and path.endswith("/issues"):
@@ -85,8 +88,12 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(fa.classify(make_run("success")), "resolve")
         self.assertEqual(fa.classify(make_run("success", event="workflow_dispatch")), "resolve")
 
-    def test_cancelled_and_skipped_ignored(self):
-        for conclusion in ("cancelled", "skipped", "neutral", "action_required", None):
+    def test_only_a_cancelled_scheduled_run_is_checked(self):
+        self.assertEqual(fa.classify(make_run("cancelled")), "check")
+        self.assertEqual(fa.classify(make_run("cancelled", event="workflow_dispatch")), "ignore")
+
+    def test_skipped_ignored(self):
+        for conclusion in ("skipped", "neutral", "action_required", None):
             self.assertEqual(fa.classify(make_run(conclusion)), "ignore", conclusion)
 
 
@@ -122,9 +129,30 @@ class HandleTests(unittest.TestCase):
         self.assertEqual(run_handle(make_run("success"), api), "noop")
         self.assertEqual(api.writes(), [])
 
+    def test_a_timed_out_run_alerts(self):
+        # The messages GitHub gives a job that reached its timeout-minutes.
+        jobs = [
+            {"id": 1, "name": "fetch", "conclusion": "success"},
+            {"id": 2, "name": "gather", "conclusion": "cancelled"},
+        ]
+        notes = {2: ["The job has exceeded the maximum execution time of 30m0s", "The operation was canceled."]}
+        api = FakeApi(jobs=jobs, annotations=notes)
+        self.assertEqual(run_handle(make_run("cancelled"), api), "opened")
+        [(_, _, body)] = api.writes()
+        self.assertIn("`timed_out`", body["body"])
+        self.assertIn("`gather`", body["body"])
+        self.assertNotIn("`fetch`", body["body"])
+
+    def test_a_run_someone_cancelled_changes_nothing(self):
+        jobs = [{"id": 2, "name": "gather", "conclusion": "cancelled"}]
+        for jobs, notes in ((jobs, {2: ["The operation was canceled."]}), (jobs, {}), ([], {})):
+            api = FakeApi(issues=[bot_issue(7)], jobs=jobs, annotations=notes)
+            self.assertEqual(run_handle(make_run("cancelled"), api), "ignored")
+            self.assertEqual(api.writes(), [])
+
     def test_ignored_run_makes_no_calls(self):
         api = FakeApi(issues=[bot_issue(7)])
-        self.assertEqual(run_handle(make_run("cancelled"), api), "ignored")
+        self.assertEqual(run_handle(make_run("skipped"), api), "ignored")
         self.assertEqual(api.calls, [])
 
     def test_untrusted_same_title_issue_is_not_reused_or_closed(self):
@@ -239,7 +267,7 @@ class WorkflowWiringTests(unittest.TestCase):
     def test_job_filter_matches_script_conclusions(self):
         alert_yml = (WORKFLOWS_DIR / "failure_alerts.yml").read_text(encoding="utf-8")
         listed = set(json.loads(re.search(r"fromJSON\('(\[.*?\])'\)", alert_yml).group(1)))
-        self.assertEqual(listed, fa.FAILURE_CONCLUSIONS)
+        self.assertEqual(listed, fa.FAILURE_CONCLUSIONS | {fa.CANCELLED})
 
 
 if __name__ == "__main__":
