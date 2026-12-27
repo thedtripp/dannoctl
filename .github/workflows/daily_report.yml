@@ -219,8 +219,9 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh review find
 
+      # With the repo variable REVIEW_VIA set to "plan", the review runs elsewhere.
       - name: Start review
-        if: steps.new_report.outputs.number != ''
+        if: steps.new_report.outputs.number != '' && vars.REVIEW_VIA != 'plan'
         continue-on-error: true
         working-directory: .
         env:
