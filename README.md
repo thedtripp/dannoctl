@@ -3,12 +3,12 @@
 Public repo that runs bruce-bot's scheduled/heavy workflows on **free public-repo
 GitHub Actions minutes**, instead of billed private-repo minutes on `bruce-bot`.
 
-The schedules and real work live here. `bruce-bot` keeps only thin dispatchers
-for what GitHub can't start from another repo: `issues:closed` events, and
-pushes and pull requests to test. The daily report and nightly E2E workflows
-no longer exist in `bruce-bot`. See the comment block at the top of
-each workflow file in [.github/workflows/](.github/workflows/) for the
-specifics of what moved and why.
+The schedules and most of the real work live here. For the workflows that
+moved, `bruce-bot` keeps only thin dispatchers for what GitHub can't start from
+another repo. A few low-volume workflows, such as `publish_frontend.yml`, still
+run in `bruce-bot`. The daily report and nightly E2E workflows no longer exist
+there. See the comment block at the top of each workflow file in
+[.github/workflows/](.github/workflows/) for the specifics of what moved and why.
 
 ## Checking GitHub Actions billing
 
