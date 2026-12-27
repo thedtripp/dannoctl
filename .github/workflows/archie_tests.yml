@@ -23,16 +23,23 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # The image real runs use (run_archie.yml): it has pandoc and TeX, so the
+    # tests that render a PDF run here too. test_archie_image.py keeps the two
+    # the same.
+    container:
+      image: ghcr.io/thedtripp/archie-ci:v0.3.3
+      credentials:
+        username: thedtripp
+        password: ${{ secrets.PRIVATE_REPO_TOKEN }}
     steps:
+      - name: Trust the checkout (container runs as a different uid than the runner)
+        run: git config --global --add safe.directory '*'
+
       - uses: actions/checkout@v7
         with:
           repository: thedtripp/archie
           ref: ${{ inputs.archie_ref }}
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.11"
 
       - name: Configure private dependency access
         run: git config --global url."https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/".insteadOf "https://github.com/"
@@ -49,6 +56,9 @@ jobs:
           uv pip install --system --torch-backend cpu -e ".[dev,observability]"
 
       - name: Run tests
+        env:
+          # A PDF test that is skipped fails instead.
+          ARCHIE_REQUIRE_PDF: "1"
         run: python3 -m pytest -v
 
   lint:
