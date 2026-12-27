@@ -92,6 +92,8 @@ jobs:
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: repo
           ref: ${{ needs.plan.outputs.sha }}
+          # This job opens outside career sites and never needs GitHub again.
+          persist-credentials: false
 
       - uses: actions/setup-python@v6
         with:
