@@ -208,6 +208,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PROXIMITY_HOME: ${{ secrets.PROXIMITY_HOME }}
         run: scripts/dispatch.sh ci-run
 
       # Best effort: a problem here must never fail this job.
