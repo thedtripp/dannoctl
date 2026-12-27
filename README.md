@@ -3,11 +3,12 @@
 Public repo that runs bruce-bot's scheduled/heavy workflows on **free public-repo
 GitHub Actions minutes**, instead of billed private-repo minutes on `bruce-bot`.
 
-`bruce-bot` keeps thin dispatcher copies of these workflows (`workflow_dispatch`
-only, plus the unavoidable `issues:closed` gate checks) as a manual fallback;
-the real schedules and work live here. See the comment block at the top of
-each workflow file in [.github/workflows/](.github/workflows/) for the
-specifics of what moved and why.
+The schedules and most of the real work live here. For the workflows that
+moved, `bruce-bot` keeps only thin dispatchers for what GitHub can't start from
+another repo. A few low-volume workflows, such as `publish_frontend.yml`, still
+run in `bruce-bot`. The daily report and nightly E2E workflows no longer exist
+there. See the comment block at the top of each workflow file in
+[.github/workflows/](.github/workflows/) for the specifics of what moved and why.
 
 ## Checking GitHub Actions billing
 
@@ -53,8 +54,8 @@ billing (the default `gh auth` scopes cover this).
 
 If a private repo shows nonzero `net` minutes for workflows that are supposed
 to be inlined here instead, check that repo's workflow file still has its
-`schedule:`/event trigger removed (thin dispatchers should only have
-`workflow_dispatch` and, where unavoidable, a cheap gate-check job).
+`schedule:`/event trigger removed (a thin dispatcher should only have the event
+it relays and a cheap dispatch job).
 
 ## Failure alerts
 
