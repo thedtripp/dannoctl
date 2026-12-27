@@ -1,0 +1,72 @@
+name: Weekly review
+
+# Makes a short list with archie's own script and keeps it in one issue in that
+# private repo: the open one is updated, and a new one is opened only when none
+# is open. It calls no model and changes no file, and nothing here reacts to the
+# issue being edited or closed.
+#
+# Off unless this repo's Actions variable WEEKLY_REVIEW is "on". While it is off
+# the job is skipped, manual runs included.
+#
+# PRIVATE_REPO_TOKEN needs Issues: read and write on archie.
+#
+# Logs here are public: the list goes to a file and is never printed, and the
+# script's own output is thrown away because its errors can quote an entry.
+
+on:
+  schedule:
+    - cron: "23 15 * * 1"  # Monday morning Pacific
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: vars.WEEKLY_REVIEW == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: thedtripp/archie
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: repo
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      # As in archie_tests.yml. The token is only for one private dependency, so
+      # it is removed again before archie's code runs.
+      - name: Install
+        working-directory: repo
+        env:
+          TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:$TOKEN@github.com/".insteadOf "https://github.com/"
+          pip install --quiet uv==0.14.0
+          uv pip install --quiet --system --torch-backend cpu -e .
+          rm ~/.gitconfig
+
+      - name: Make the list
+        working-directory: repo
+        run: |
+          python3 scripts/keyword_gaps.py --out "$RUNNER_TEMP/review.md" > /dev/null 2>&1 || {
+            echo "::error::The list could not be made. Run the script locally to see why."
+            exit 1
+          }
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: python3 .github/scripts/weekly_review.py thedtripp/archie "$RUNNER_TEMP/review.md"

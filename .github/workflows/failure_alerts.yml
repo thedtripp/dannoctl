@@ -2,7 +2,7 @@ name: Pipeline Failure Alerts
 
 # Opens one persistent "⚠️ <workflow> Failures" issue in THIS repo when a
 # scheduled daily_report.yml / e2e_nightly.yml / weekly_check.yml /
-# weekly_repair.yml run fails, comments on it for each repeat failure, and
+# weekly_repair.yml / weekly_review.yml run fails, comments on it for each repeat failure, and
 # closes it on the next successful run (same pattern as bruce-bot's
 # E2E/daily_report failure trackers).
 #
@@ -30,6 +30,7 @@ on:
       - "Nightly E2E Report Test (bruce-bot, inlined)"
       - "Weekly check"
       - "Weekly repair"
+      - "Weekly review"
     types: [completed]
 
 permissions:
