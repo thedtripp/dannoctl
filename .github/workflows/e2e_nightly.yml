@@ -35,6 +35,8 @@ jobs:
           repository: thedtripp/bruce-bot
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: repo
+          # Only the steps that need the token get it.
+          persist-credentials: false
 
       - uses: actions/setup-python@v6
         with:
@@ -49,9 +51,12 @@ jobs:
       - name: Setup
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: scripts/dispatch.sh ci-run-setup
+        run: scripts/dispatch.sh ci-e2e-setup
 
-      - name: Run
+      - name: Fetch
+        run: scripts/dispatch.sh ci-e2e-fetch
+
+      - name: Check
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: scripts/dispatch.sh ci-e2e
+        run: scripts/dispatch.sh ci-e2e-check
