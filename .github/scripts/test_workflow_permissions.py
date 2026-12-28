@@ -16,7 +16,7 @@ ALLOWED_WRITES = {
     "cleanup_runs.yml": {"actions"},  # deletes old runs
     "daily_report.yml": {"actions"},  # starts review.yml
     "failure_alerts.yml": {"issues"},  # opens and closes this repo's trackers
-    "often.yml": {"issues"},  # its ping job, which checks out nothing
+    "often.yml": {"issues", "actions"},  # its ping and clean jobs, which check out nothing
 }
 
 
@@ -38,19 +38,30 @@ class WorkflowPermissionsTests(unittest.TestCase):
 
     def test_jobs_that_only_open_outside_sites_do_not_keep_the_private_token(self):
         shard = self.workflows["daily_report.yml"].split("\n  shard:")[1].split("\n  gather:")[0]
-        jobs = {name: self.workflows[name] for name in ("smoke.yml", "often.yml")} | {"daily_report.yml shard": shard}
+        often = self.workflows["often.yml"].split("\n  check:")[1].split("\n  finish:")[0]
+        jobs = {"smoke.yml": self.workflows["smoke.yml"], "often.yml check": often, "daily_report.yml shard": shard}
         for name, job in jobs.items():
             with self.subTest(job=name):
                 self.assertEqual(job.count("actions/checkout@"), 1)
                 self.assertIn("persist-credentials: false", job)
 
-    def test_often_opens_outside_sites_without_a_token_that_can_write(self):
-        check, ping = self.workflows["often.yml"].split("\n  ping:")
-        steps = check.split("      - name: ")
-        self.assertEqual([s.splitlines()[0] for s in steps if "GH_TOKEN: ${{ secrets." in s], ["Finish"])
-        self.assertTrue(steps[-1].startswith("Finish"))
-        self.assertNotIn(": write", check.split("\njobs:")[1])
-        self.assertNotIn("secrets.", ping)
+    def test_often_gives_the_private_token_only_to_a_clean_machine(self):
+        jobs = self.workflows["often.yml"].split("\njobs:")[1]
+        check, rest = jobs.split("\n  finish:")
+        finish, rest = rest.split("\n  clean:")
+        self.assertNotIn("GH_TOKEN: ${{ secrets.", check)
+        for words in ("setup", "pip install", "npm", "curl"):
+            self.assertNotIn(words, finish.replace("actions/setup-python@", ""))
+        self.assertNotIn(": write", check + finish)
+        self.assertNotIn("secrets.", rest)
+        self.assertNotIn("checkout@", rest)
+
+    def test_often_keeps_the_step_names_the_checked_out_code_looks_for(self):
+        text = self.workflows["often.yml"]
+        names = re.findall(r"- name: (.+)", text)
+        for name in ("Check", "Save", "Finish"):
+            self.assertEqual(names.count(name), 1)
+        self.assertLess(names.index("Save"), names.index("Finish"))
 
 
 if __name__ == "__main__":

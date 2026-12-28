@@ -37,7 +37,58 @@ jobs:
     timeout-minutes: 8
     permissions:
       contents: read
-      actions: read  # asks whether a daily run is active
+      actions: read  # asks whether a daily run is active, and how the last checks here ended
+    outputs:
+      files: ${{ steps.upload.outputs.artifact-id }}
+    env:
+      FREQUENT_CHECK: ${{ vars.FREQUENT_CHECK }}
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - name: Checkout bruce-bot
+        uses: actions/checkout@v7
+        with:
+          repository: thedtripp/bruce-bot
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: repo
+          # This job installs packages and opens outside sites, so it doesn't keep the token.
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Setup
+        run: scripts/dispatch.sh ci-often-setup
+
+      # The checked-out code reads the step names Check, Save and Finish from GitHub's record of earlier runs.
+      - name: Check
+        # Below the job's limit, so that the upload still runs.
+        timeout-minutes: 6
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/dispatch.sh ci-often
+
+      # Also after a failure: refused.json must not be lost.
+      - name: Upload
+        id: upload
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: found
+          path: |
+            repo/data.json
+            repo/refused.json
+          retention-days: 1
+          if-no-files-found: ignore  # not one of its hours
+
+  # On a machine that has installed nothing and opened no outside site, because it gets the private token.
+  finish:
+    needs: check
+    if: "!cancelled() && needs.check.outputs.files != ''"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       new: ${{ steps.finish.outputs.new }}
     env:
@@ -52,20 +103,28 @@ jobs:
           repository: thedtripp/bruce-bot
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: repo
-          # The Check step opens outside sites; only the last step gets the token.
-          persist-credentials: false
 
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
-      - name: Setup
-        run: scripts/dispatch.sh ci-often-setup
+      - name: Download
+        uses: actions/download-artifact@v8
+        with:
+          name: found
+          path: found
 
-      - name: Check
+      # Only the two expected files, so that nothing in the download can replace code.
+      - name: Take the files
+        run: |
+          for file in data.json refused.json; do
+            if [ -f "../found/$file" ]; then cp "../found/$file" "$file"; fi
+          done
+
+      - name: Save
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/dispatch.sh ci-often
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh ci-often-save
 
       - name: Finish
         id: finish
@@ -73,9 +132,25 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: scripts/dispatch.sh ci-often-show
 
+  # Anyone can download a public repo's files, so they go as soon as they were used, also after a failure.
+  clean:
+    needs: [check, finish]
+    if: always() && needs.check.outputs.files != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Delete this run's files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILES: ${{ needs.check.outputs.files }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$FILES" --silent
+
   ping:
-    needs: check
-    if: vars.FREQUENT_CHECK == 'ping' && needs.check.outputs.new > 0
+    needs: finish
+    if: vars.FREQUENT_CHECK == 'ping' && needs.finish.outputs.new > 0
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -83,7 +158,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      NEW: ${{ needs.check.outputs.new }}
+      NEW: ${{ needs.finish.outputs.new }}
       OWNER: ${{ github.repository_owner }}
     steps:
       - name: Say how many
