@@ -35,6 +35,13 @@ class WorkflowPermissionsTests(unittest.TestCase):
                 self.assertEqual(writes, ALLOWED_WRITES.get(name, set()))
                 self.assertNotIn("write-all", text)
 
+    def test_jobs_that_only_open_outside_sites_do_not_keep_the_private_token(self):
+        shard = self.workflows["daily_report.yml"].split("\n  shard:")[1].split("\n  gather:")[0]
+        for name, job in {"smoke.yml": self.workflows["smoke.yml"], "daily_report.yml shard": shard}.items():
+            with self.subTest(job=name):
+                self.assertEqual(job.count("actions/checkout@"), 1)
+                self.assertIn("persist-credentials: false", job)
+
 
 if __name__ == "__main__":
     unittest.main()
