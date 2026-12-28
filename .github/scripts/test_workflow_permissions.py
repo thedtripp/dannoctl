@@ -47,9 +47,9 @@ class WorkflowPermissionsTests(unittest.TestCase):
 
     def test_only_the_steps_that_use_the_private_repos_get_their_token(self):
         users = {
+            "weekly_repair.yml": ["Check", "Publish", "Report failure", "Resolve failure tracker on success"],
             "review.yml": ["Read", "Publish", "Report failure", "Resolve failure tracker on success"],
             "e2e_nightly.yml": ["Setup", "Check"],
-            "weekly_repair.yml": ["Check", "Publish", "Report failure", "Resolve failure tracker on success"],
         }
         for workflow, expected in users.items():
             with self.subTest(workflow=workflow):
