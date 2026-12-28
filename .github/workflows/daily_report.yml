@@ -37,6 +37,10 @@ permissions:
 
 env:
   FETCH_SAMPLE: ${{ inputs.sample }}
+  # Encrypts the files passed between jobs when it is on. Only the steps that read
+  # one get the key (RUN_FILES_KEY).
+  RUN_FILES_ENCRYPTED: ${{ vars.RUN_FILES_ENCRYPTED }}
+  RUN_FILES_CERT: ${{ vars.RUN_FILES_CERT }}
 
 concurrency:
   group: bruce-bot-state-writer
@@ -148,6 +152,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          RUN_FILES_KEY: ${{ secrets.RUN_FILES_KEY }}
         run: scripts/dispatch.sh ci-gather ../parts
 
       - name: Upload data
@@ -209,6 +214,7 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PROXIMITY_HOME: ${{ secrets.PROXIMITY_HOME }}
+          RUN_FILES_KEY: ${{ secrets.RUN_FILES_KEY }}
         run: scripts/dispatch.sh ci-run
 
       # Best effort: a problem here must never fail this job.
@@ -268,6 +274,8 @@ jobs:
           path: repo
 
       - name: Publish
+        env:
+          RUN_FILES_KEY: ${{ secrets.RUN_FILES_KEY }}
         run: scripts/dispatch.sh ci-publish
 
   # The files passed between jobs aren't needed once every job has used them.

@@ -25,6 +25,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # As in daily_report.yml.
+  RUN_FILES_ENCRYPTED: ${{ vars.RUN_FILES_ENCRYPTED }}
+  RUN_FILES_CERT: ${{ vars.RUN_FILES_CERT }}
+
 concurrency:
   group: often
   cancel-in-progress: false
@@ -124,12 +129,14 @@ jobs:
       - name: Save
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          RUN_FILES_KEY: ${{ secrets.RUN_FILES_KEY }}
         run: scripts/dispatch.sh ci-often-save
 
       - name: Finish
         id: finish
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          RUN_FILES_KEY: ${{ secrets.RUN_FILES_KEY }}
         run: scripts/dispatch.sh ci-often-show
 
   # Anyone can download a public repo's files, so they go as soon as they were used, also after a failure.
