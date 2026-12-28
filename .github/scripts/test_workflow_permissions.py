@@ -49,6 +49,7 @@ class WorkflowPermissionsTests(unittest.TestCase):
         users = {
             "review.yml": ["Read", "Publish", "Report failure", "Resolve failure tracker on success"],
             "e2e_nightly.yml": ["Setup", "Check"],
+            "weekly_repair.yml": ["Check", "Publish", "Report failure", "Resolve failure tracker on success"],
         }
         for workflow, expected in users.items():
             with self.subTest(workflow=workflow):
@@ -58,6 +59,17 @@ class WorkflowPermissionsTests(unittest.TestCase):
                 checkout, *others = [step for step in steps if "PRIVATE_REPO_TOKEN }}" in step]
                 self.assertIn("persist-credentials: false", checkout)
                 self.assertEqual([re.match(r"name: (.+)", step)[1] for step in others], expected)
+
+    def test_the_publish_job_gives_the_private_token_only_to_its_last_step(self):
+        job = self.workflows["daily_report.yml"].split("\n  publish:")[1].split("\n  clean:")[0]
+        *steps, last = re.split(r"^      - ", job, flags=re.M)
+        private = [step for step in steps if "PRIVATE_REPO_TOKEN }}" in step]
+        self.assertEqual(len(private), 2)
+        for step in private:
+            self.assertIn("actions/checkout@", step)
+            self.assertIn("persist-credentials: false", step)
+        self.assertIn("ci-publish-push", last)
+        self.assertNotIn("RUN_FILES_KEY", last)
 
     def test_often_gives_the_private_token_only_to_a_clean_machine(self):
         jobs = self.workflows["often.yml"].split("\njobs:")[1]

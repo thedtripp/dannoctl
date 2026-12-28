@@ -255,6 +255,8 @@ jobs:
           repository: thedtripp/bruce-bot
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: repo
+          # Only the last step gets the token.
+          persist-credentials: false
 
       - name: Checkout site
         uses: actions/checkout@v7
@@ -262,6 +264,7 @@ jobs:
           repository: thedtripp/bruce
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: repo/frontend
+          persist-credentials: false
 
       - uses: actions/setup-python@v6
         with:
@@ -273,10 +276,18 @@ jobs:
           name: data
           path: repo
 
-      - name: Publish
+      - name: Board
         env:
           RUN_FILES_KEY: ${{ secrets.RUN_FILES_KEY }}
-        run: scripts/dispatch.sh ci-publish
+        run: scripts/dispatch.sh ci-publish-board "$RUNNER_TEMP/board"
+
+      - name: Map
+        run: scripts/dispatch.sh ci-publish-map
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh ci-publish-push "$RUNNER_TEMP/board"
 
   # The files passed between jobs aren't needed once every job has used them.
   # They stay (for their one-day retention) when something failed, so
