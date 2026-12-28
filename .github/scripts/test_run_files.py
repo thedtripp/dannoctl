@@ -22,7 +22,7 @@ def jobs(name: str) -> dict[str, str]:
 class RunFilesTests(unittest.TestCase):
     def test_only_the_steps_that_read_a_file_get_the_key(self):
         readers = {
-            "daily_report.yml": {"gather": ["ci-gather"], "run": ["ci-run"], "publish": ["ci-publish"]},
+            "daily_report.yml": {"gather": ["ci-gather"], "run": ["ci-run"], "publish": ["ci-publish-board"]},
             "often.yml": {"finish": ["ci-often-save", "ci-often-show"]},
         }
         for workflow, expected in readers.items():
