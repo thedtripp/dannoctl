@@ -45,6 +45,20 @@ class WorkflowPermissionsTests(unittest.TestCase):
                 self.assertEqual(job.count("actions/checkout@"), 1)
                 self.assertIn("persist-credentials: false", job)
 
+    def test_only_the_steps_that_use_the_private_repos_get_their_token(self):
+        users = {
+            "review.yml": ["Read", "Publish", "Report failure", "Resolve failure tracker on success"],
+            "e2e_nightly.yml": ["Setup", "Check"],
+        }
+        for workflow, expected in users.items():
+            with self.subTest(workflow=workflow):
+                text = self.workflows[workflow]
+                before, *steps = re.split(r"^      - ", text, flags=re.M)
+                self.assertNotIn("PRIVATE_REPO_TOKEN }}", before)
+                checkout, *others = [step for step in steps if "PRIVATE_REPO_TOKEN }}" in step]
+                self.assertIn("persist-credentials: false", checkout)
+                self.assertEqual([re.match(r"name: (.+)", step)[1] for step in others], expected)
+
     def test_often_gives_the_private_token_only_to_a_clean_machine(self):
         jobs = self.workflows["often.yml"].split("\njobs:")[1]
         check, rest = jobs.split("\n  finish:")

@@ -8,7 +8,8 @@ name: Review (bruce-bot, inlined)
 # is a small Python program that sends one item at a time to the model with
 # no tools and only ANTHROPIC_API_KEY in its environment, so text it reads is
 # only ever treated as data. Everything that touches the private repos happens
-# in the steps before and after it.
+# in the steps before and after it: Read takes what the review needs, and
+# Publish and the two failure steps write. The steps in between don't need them.
 #
 # REVIEW_AUTO_CLOSE (repo variable, unset = off) makes the last step close the
 # issue after checking its boxes. Closing is what starts the next stage, so
@@ -56,19 +57,21 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Setup
+      - name: Read
         # Below the job's limit: only a step's own limit counts as a failure,
         # which is what runs "Report failure".
         timeout-minutes: 10
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: scripts/dispatch.sh ci-review-setup "$ARCHIE_DIR"
+        run: scripts/dispatch.sh ci-review-read "$ARCHIE_DIR" "$ISSUE"
+
+      - name: Setup
+        timeout-minutes: 10
+        run: scripts/dispatch.sh ci-browser-setup
 
       - name: Fetch
         timeout-minutes: 10
-        env:
-          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: scripts/dispatch.sh review fetch "$ISSUE"
+        run: scripts/dispatch.sh review fetch "$ISSUE" --saved
 
       - name: Install analysis dependency
         # The checkout lists every package's exact version. An older checkout has no list yet.
