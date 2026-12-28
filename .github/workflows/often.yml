@@ -1,0 +1,100 @@
+name: Often
+
+# A short, light pass between the daily runs. It has no schedule yet, and it does
+# nothing unless the repo variable FREQUENT_CHECK is one of:
+#   count  look only, and log a number
+#   issue  also save what it found
+#   ping   the same, plus a comment in this repo with the number, because GitHub
+#          notifies nobody about what their own token writes
+# To switch it off, delete the variable or set it to anything else.
+#
+# To start it, add this under "on:". The code itself decides which hours count
+# (Pacific, so the clock change needs no edit here) and ignores the others:
+#   schedule:
+#     - cron: "17 * * * *"
+# and this workflow's name to failure_alerts.yml (a test asks for it).
+#
+# It isn't in the bruce-bot-state-writer group on purpose: it skips itself while
+# a daily run is active, and writes none of that state.
+#
+# Job logs here are public: counts only.
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: often
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: contains(fromJSON('["count", "issue", "ping"]'), vars.FREQUENT_CHECK)
+    runs-on: ubuntu-latest
+    # Shorter than a daily run needs before it writes anything, so the two never write at once.
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read  # asks whether a daily run is active
+    outputs:
+      new: ${{ steps.finish.outputs.new }}
+    env:
+      FREQUENT_CHECK: ${{ vars.FREQUENT_CHECK }}
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      - name: Checkout bruce-bot
+        uses: actions/checkout@v7
+        with:
+          repository: thedtripp/bruce-bot
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: repo
+          # The Check step opens outside sites; only the last step gets the token.
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Setup
+        run: scripts/dispatch.sh ci-often-setup
+
+      - name: Check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/dispatch.sh ci-often
+
+      - name: Finish
+        id: finish
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh ci-often-show
+
+  ping:
+    needs: check
+    if: vars.FREQUENT_CHECK == 'ping' && needs.check.outputs.new > 0
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write  # as github-actions[bot], which does notify
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NEW: ${{ needs.check.outputs.new }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - name: Say how many
+        # The number only: this repo is public.
+        run: |
+          title="New items"
+          number="$(gh issue list --state open --app github-actions --limit 50 --json number,title \
+            --jq "map(select(.title == \"$title\"))[0].number // empty")"
+          body="@$OWNER $NEW new"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body" >/dev/null
+          else
+            gh issue create --title "$title" --body "$body" >/dev/null
+          fi

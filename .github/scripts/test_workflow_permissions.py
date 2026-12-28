@@ -16,6 +16,7 @@ ALLOWED_WRITES = {
     "cleanup_runs.yml": {"actions"},  # deletes old runs
     "daily_report.yml": {"actions"},  # starts review.yml
     "failure_alerts.yml": {"issues"},  # opens and closes this repo's trackers
+    "often.yml": {"issues"},  # its ping job, which checks out nothing
 }
 
 
@@ -37,10 +38,19 @@ class WorkflowPermissionsTests(unittest.TestCase):
 
     def test_jobs_that_only_open_outside_sites_do_not_keep_the_private_token(self):
         shard = self.workflows["daily_report.yml"].split("\n  shard:")[1].split("\n  gather:")[0]
-        for name, job in {"smoke.yml": self.workflows["smoke.yml"], "daily_report.yml shard": shard}.items():
+        jobs = {name: self.workflows[name] for name in ("smoke.yml", "often.yml")} | {"daily_report.yml shard": shard}
+        for name, job in jobs.items():
             with self.subTest(job=name):
                 self.assertEqual(job.count("actions/checkout@"), 1)
                 self.assertIn("persist-credentials: false", job)
+
+    def test_often_opens_outside_sites_without_a_token_that_can_write(self):
+        check, ping = self.workflows["often.yml"].split("\n  ping:")
+        steps = check.split("      - name: ")
+        self.assertEqual([s.splitlines()[0] for s in steps if "GH_TOKEN: ${{ secrets." in s], ["Finish"])
+        self.assertTrue(steps[-1].startswith("Finish"))
+        self.assertNotIn(": write", check.split("\njobs:")[1])
+        self.assertNotIn("secrets.", ping)
 
 
 if __name__ == "__main__":
