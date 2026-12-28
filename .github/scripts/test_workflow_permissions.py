@@ -49,12 +49,14 @@ class WorkflowPermissionsTests(unittest.TestCase):
         users = {
             "review.yml": ["Read", "Publish", "Report failure", "Resolve failure tracker on success"],
             "e2e_nightly.yml": ["Setup", "Check"],
+            "run_archie.yml": ["Read", "Run", "Report failure", "Resolve failure tracker on success"],
         }
         for workflow, expected in users.items():
             with self.subTest(workflow=workflow):
                 text = self.workflows[workflow]
                 before, *steps = re.split(r"^      - ", text, flags=re.M)
-                self.assertNotIn("PRIVATE_REPO_TOKEN }}", before)
+                image = "        password: ${{ secrets.PRIVATE_REPO_TOKEN }}\n"  # to pull a job's container
+                self.assertNotIn("PRIVATE_REPO_TOKEN }}", before.replace(image, ""))
                 checkout, *others = [step for step in steps if "PRIVATE_REPO_TOKEN }}" in step]
                 self.assertIn("persist-credentials: false", checkout)
                 self.assertEqual([re.match(r"name: (.+)", step)[1] for step in others], expected)
