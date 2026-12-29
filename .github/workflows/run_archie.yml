@@ -39,10 +39,12 @@ concurrency:
 
 jobs:
   archie:
+    # With the repo variable ARCHIE_VIA set to "plan", this runs elsewhere.
+    if: vars.ARCHIE_VIA != 'plan'
     runs-on: ubuntu-latest
     timeout-minutes: 230
     container:
-      image: ghcr.io/thedtripp/archie-ci:v0.3.3
+      image: ghcr.io/thedtripp/archie-ci:v0.3.4
       credentials:
         username: thedtripp
         password: ${{ secrets.PRIVATE_REPO_TOKEN }}
