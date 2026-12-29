@@ -39,6 +39,8 @@ concurrency:
 
 jobs:
   archie:
+    # With the repo variable ARCHIE_VIA set to "plan", this runs elsewhere.
+    if: vars.ARCHIE_VIA != 'plan'
     runs-on: ubuntu-latest
     timeout-minutes: 200
     container:

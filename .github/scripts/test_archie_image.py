@@ -25,6 +25,10 @@ class ArchieImageTests(unittest.TestCase):
         text = (WORKFLOWS_DIR / "archie_tests.yml").read_text(encoding="utf-8")
         self.assertRegex(text, r'(?m)^ +ARCHIE_REQUIRE_PDF: "1"$')
 
+    def test_nothing_runs_here_while_it_runs_elsewhere(self):
+        text = (WORKFLOWS_DIR / "run_archie.yml").read_text(encoding="utf-8")
+        self.assertRegex(text, r"(?m)^  archie:\n(    #.*\n)*    if: vars\.ARCHIE_VIA != 'plan'$")
+
 
 if __name__ == "__main__":
     unittest.main()
