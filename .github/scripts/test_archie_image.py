@@ -28,6 +28,8 @@ class ArchieImageTests(unittest.TestCase):
     def test_nothing_runs_here_while_it_runs_elsewhere(self):
         text = (WORKFLOWS_DIR / "run_archie.yml").read_text(encoding="utf-8")
         self.assertRegex(text, r"(?m)^  archie:\n(    #.*\n)*    if: vars\.ARCHIE_VIA != 'plan'$")
+        text = (WORKFLOWS_DIR / "weekly_check.yml").read_text(encoding="utf-8")
+        self.assertRegex(text, r"(?m)^  check:\n(    #.*\n)*    if: vars\.WEEKLY_CHECK_VIA != 'plan'$")
 
 
 if __name__ == "__main__":
