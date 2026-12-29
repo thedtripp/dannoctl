@@ -1,6 +1,6 @@
 name: Often
 
-# A short, light pass between the daily runs. It has no schedule yet, and it does
+# A short, light pass between the daily runs. It starts every hour, and does
 # nothing unless the repo variable FREQUENT_CHECK is one of:
 #   count  look only, and log a number
 #   issue  also save what it found
@@ -8,11 +8,8 @@ name: Often
 #          notifies nobody about what their own token writes
 # To switch it off, delete the variable or set it to anything else.
 #
-# To start it, add this under "on:". The code itself decides which hours count
-# (Pacific, so the clock change needs no edit here) and ignores the others:
-#   schedule:
-#     - cron: "17 * * * *"
-# and this workflow's name to failure_alerts.yml (a test asks for it).
+# The code itself decides which hours count (Pacific, so the clock change needs
+# no edit here) and ignores the others.
 #
 # It isn't in the bruce-bot-state-writer group on purpose: it skips itself while
 # a daily run is active, and writes none of that state.
@@ -20,6 +17,8 @@ name: Often
 # Job logs here are public: counts only.
 
 on:
+  schedule:
+    - cron: "17 * * * *"
   workflow_dispatch: {}
 
 permissions:
