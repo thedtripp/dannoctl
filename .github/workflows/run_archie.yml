@@ -42,7 +42,7 @@ jobs:
     # With the repo variable ARCHIE_VIA set to "plan", this runs elsewhere.
     if: vars.ARCHIE_VIA != 'plan'
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 230
     container:
       image: ghcr.io/thedtripp/archie-ci:v0.3.3
       credentials:
@@ -61,6 +61,19 @@ jobs:
           repository: thedtripp/bruce-bot
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: repo
+          # Only the steps that need the token get it.
+          persist-credentials: false
+
+      # In a container, the shell's RUNNER_TEMP is right and runner.temp is not.
+      - name: Read
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: repo/scripts/dispatch.sh ci-archie-read "$RUNNER_TEMP/archie" "${{ inputs.issue_number }}"
+
+      # Ends by itself after about 20 minutes.
+      - name: Fetch
+        timeout-minutes: 30
+        run: repo/scripts/dispatch.sh ci-archie-fetch "$RUNNER_TEMP/archie"
 
       - name: Run
         # Below the job's limit: only a step's own limit counts as a failure,
@@ -73,7 +86,7 @@ jobs:
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
           LANGFUSE_HOST: https://us.cloud.langfuse.com
-        run: repo/scripts/dispatch.sh ci-archie "${{ inputs.issue_number }}"
+        run: repo/scripts/dispatch.sh ci-archie "${{ inputs.issue_number }}" "$RUNNER_TEMP/archie"
 
       - name: Report failure
         if: failure()

@@ -25,26 +25,34 @@ jobs:
       run:
         working-directory: repo
     steps:
-      # Keeps the checkout's credentials, unlike weekly_check.yml: this step's
-      # script pushes its branch with them.
       - uses: actions/checkout@v7
         with:
           repository: thedtripp/bruce-bot
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: repo
+          # Only the steps that need the token get it.
+          persist-credentials: false
 
       # Standard library only, so nothing to install.
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
+      - name: Check
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: scripts/dispatch.sh repair-companies check "$RUNNER_TEMP/repair"
+
       - name: Run
         # Below the job's limit: only a step's own limit counts as a failure,
         # which is what runs "Report failure".
         timeout-minutes: 45
+        run: scripts/dispatch.sh repair-companies repair "$RUNNER_TEMP/repair"
+
+      - name: Publish
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: scripts/dispatch.sh repair-companies
+        run: scripts/dispatch.sh repair-companies publish "$RUNNER_TEMP/repair"
 
       - name: Report failure
         if: failure()
