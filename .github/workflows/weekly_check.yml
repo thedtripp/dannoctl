@@ -15,6 +15,8 @@ concurrency:
 
 jobs:
   check:
+    # With the repo variable WEEKLY_CHECK_VIA set to "plan", this runs elsewhere.
+    if: vars.WEEKLY_CHECK_VIA != 'plan'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
