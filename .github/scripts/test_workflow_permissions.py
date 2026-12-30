@@ -89,8 +89,8 @@ class WorkflowPermissionsTests(unittest.TestCase):
         check = self.workflows["often.yml"].split("\n  check:")[1].split("\n  finish:")[0]
         setup = check.split("- name: Setup\n")[1].split("\n      - ")[0]
         fetch = check.split("- name: Check\n")[1].split("\n      - ")[0]
-        self.assertIn("continue-on-error: true", setup)
-        self.assertIn("if: steps.setup.outcome == 'success'", fetch)
+        self.assertNotIn("continue-on-error", setup)  # a failed setup must end the job
+        self.assertNotIn(" if:", fetch)
         job, *steps = (int(n) for n in re.findall(r"timeout-minutes: (\d+)", check))
         self.assertEqual(len(steps), 2)
         self.assertLess(sum(steps), job)
