@@ -63,7 +63,11 @@ jobs:
         with:
           python-version: "3.11"
 
+      # Usually under a minute. On a slow day the check would be cut off halfway, and then none runs for a day, because
+      # its refusals may be lost. If this step fails instead, nothing is sent and the next hour's check runs.
+      # With the check's 6 minutes this has to stay below the job's limit.
       - name: Setup
+        timeout-minutes: 1
         run: scripts/dispatch.sh ci-often-setup
 
       # The checked-out code reads the step names Check, Save and Finish from GitHub's record of earlier runs.

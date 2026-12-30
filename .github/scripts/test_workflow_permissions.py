@@ -84,6 +84,17 @@ class WorkflowPermissionsTests(unittest.TestCase):
         self.assertNotIn("secrets.", rest)
         self.assertNotIn("checkout@", rest)
 
+    def test_a_slow_often_setup_leaves_the_check_its_full_time(self):
+        """One that is cut off halfway stops every check for a day."""
+        check = self.workflows["often.yml"].split("\n  check:")[1].split("\n  finish:")[0]
+        setup = check.split("- name: Setup\n")[1].split("\n      - ")[0]
+        fetch = check.split("- name: Check\n")[1].split("\n      - ")[0]
+        self.assertNotIn("continue-on-error", setup)  # a failed setup must end the job
+        self.assertNotIn(" if:", fetch)
+        job, *steps = (int(n) for n in re.findall(r"timeout-minutes: (\d+)", check))
+        self.assertEqual(len(steps), 2)
+        self.assertLess(sum(steps), job)
+
     def test_often_keeps_the_step_names_the_checked_out_code_looks_for(self):
         text = self.workflows["often.yml"]
         names = re.findall(r"- name: (.+)", text)
